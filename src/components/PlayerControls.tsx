@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors, radius } from '../theme/theme';
 
 export type PlayStatus = 'idle' | 'playing' | 'paused';
 
@@ -15,101 +16,103 @@ export function PlayerControls({
   onPrimaryAction,
   onReset,
 }: PlayerControlsProps) {
-  const buttonText =
-    playStatus === 'playing'
-      ? '停止播放'
-      : playStatus === 'paused'
-        ? '继续播放'
-        : '播放今日声报';
+  const isPlaying = playStatus === 'playing';
 
   return (
-    <View style={styles.card}>
-      <View style={styles.header}>
-        <Text style={styles.eyebrow}>今日播报</Text>
-        <View style={[styles.statusPill, playStatus === 'playing' && styles.statusPlaying, playStatus === 'paused' && styles.statusPaused]}>
-          <Text style={styles.statusText}>{statusText}</Text>
+    <View style={styles.wrapper}>
+      <Text style={styles.label}>今日播报</Text>
+
+      <Pressable onPress={onPrimaryAction} style={styles.playBtn}>
+        <View style={[styles.playInner, isPlaying && styles.playInnerActive]}>
+          <View style={[styles.playIcon, isPlaying && styles.playIconStop]} />
         </View>
-      </View>
-
-      <Text style={styles.helper}>
-        使用 Android 系统 TTS 朗读播报稿，点击停止可中断朗读。
-      </Text>
-
-      <Pressable onPress={onPrimaryAction} style={styles.primaryButton}>
-        <Text style={styles.primaryButtonText}>{buttonText}</Text>
       </Pressable>
 
-      <Pressable onPress={onReset} style={styles.secondaryButton}>
-        <Text style={styles.secondaryButtonText}>重置状态</Text>
+      <Text style={[styles.statusLabel, isPlaying && styles.statusLabelActive]}>
+        {statusText}
+      </Text>
+
+      <Pressable onPress={onReset} style={styles.resetBtn}>
+        <Text style={styles.resetText}>重置状态</Text>
       </Pressable>
     </View>
   );
 }
 
+const PLAY_SIZE = 72;
+
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: '#fff7ef',
-    borderColor: '#e8d5be',
-    borderRadius: 24,
-    borderWidth: 1,
+  wrapper: {
+    alignItems: 'center',
     gap: 12,
-    padding: 18,
   },
-  header: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  eyebrow: {
-    color: '#9a5317',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  statusPill: {
-    backgroundColor: '#efe2d0',
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  statusPlaying: {
-    backgroundColor: '#dfeccf',
-  },
-  statusPaused: {
-    backgroundColor: '#f1dfcf',
-  },
-  statusText: {
-    color: '#5d4b3a',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  helper: {
-    color: '#6f6257',
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  primaryButton: {
-    alignItems: 'center',
-    backgroundColor: '#9a5317',
-    borderRadius: 18,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-  },
-  primaryButtonText: {
-    color: '#fffaf4',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  secondaryButton: {
-    alignItems: 'center',
-    borderColor: '#dcc6aa',
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  secondaryButtonText: {
-    color: '#7d5d40',
-    fontSize: 14,
+  label: {
+    fontSize: 13,
     fontWeight: '600',
+    letterSpacing: 1.5,
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+  },
+  playBtn: {
+    width: PLAY_SIZE,
+    height: PLAY_SIZE,
+    borderRadius: PLAY_SIZE / 2,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: colors.accent,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 6,
+  },
+  playInner: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playInnerActive: {
+    backgroundColor: colors.accentSoft,
+  },
+  playIcon: {
+    width: 0,
+    height: 0,
+    borderTopWidth: 14,
+    borderBottomWidth: 14,
+    borderLeftWidth: 22,
+    borderTopColor: 'transparent',
+    borderBottomColor: 'transparent',
+    borderLeftColor: colors.accent,
+    marginLeft: 4,
+  },
+  playIconStop: {
+    width: 18,
+    height: 18,
+    borderWidth: 0,
+    borderRadius: 3,
+    backgroundColor: colors.accent,
+    marginLeft: 0,
+  },
+  statusLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textMuted,
+  },
+  statusLabelActive: {
+    color: colors.playingGreen,
+  },
+  resetBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  resetText: {
+    fontSize: 13,
+    color: colors.textMuted,
   },
 });

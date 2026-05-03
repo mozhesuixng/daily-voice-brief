@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors, radius, shadows, spacing } from '../theme/theme';
 
 type HistoryBriefItemProps = {
   date: string;
@@ -14,15 +15,7 @@ type HistoryBriefItemProps = {
 };
 
 export function HistoryBriefItem({
-  date,
-  city,
-  weatherSummary,
-  newsCount,
-  adviceSummary,
-  status,
-  script,
-  onPlay,
-  isPlaying,
+  date, city, weatherSummary, newsCount, adviceSummary, status, script, onPlay, isPlaying,
 }: HistoryBriefItemProps) {
   const [expanded, setExpanded] = useState(false);
 
@@ -39,32 +32,25 @@ export function HistoryBriefItem({
 
       <View style={styles.details}>
         <View style={styles.detailRow}>
-          <Text style={styles.label}>城市</Text>
-          <Text style={styles.value}>{city}</Text>
+          <Text style={styles.label}>城市</Text><Text style={styles.value}>{city}</Text>
         </View>
         <View style={styles.detailRow}>
-          <Text style={styles.label}>天气</Text>
-          <Text style={styles.value}>{weatherSummary}</Text>
+          <Text style={styles.label}>天气</Text><Text style={styles.value}>{weatherSummary}</Text>
         </View>
         <View style={styles.detailRow}>
-          <Text style={styles.label}>AI 热点</Text>
-          <Text style={styles.value}>{newsCount} 条</Text>
+          <Text style={styles.label}>热点</Text><Text style={styles.value}>{newsCount} 条</Text>
         </View>
         <View style={styles.detailRow}>
-          <Text style={styles.label}>今日建议</Text>
-          <Text style={styles.value} numberOfLines={2}>{adviceSummary}</Text>
+          <Text style={styles.label}>建议</Text><Text style={styles.value} numberOfLines={2}>{adviceSummary}</Text>
         </View>
       </View>
 
       <View style={styles.actions}>
-        <Pressable onPress={() => setExpanded((v) => !v)} style={styles.actionButton}>
+        <Pressable onPress={() => setExpanded((v) => !v)} style={styles.actionBtn}>
           <Text style={styles.actionText}>{expanded ? '收起文字稿' : '查看文字稿'}</Text>
         </Pressable>
-        <Pressable
-          onPress={onPlay}
-          style={[styles.actionButton, isPlaying ? styles.stopButton : styles.playButton]}
-        >
-          <Text style={[styles.actionText, isPlaying ? styles.stopText : styles.playText]}>
+        <Pressable onPress={onPlay} style={[styles.actionBtn, isPlaying ? styles.stopBtn : styles.playBtn]}>
+          <Text style={[styles.actionText, (isPlaying || true) && styles.playText]}>
             {isPlaying ? '停止播放' : '重新播放'}
           </Text>
         </Pressable>
@@ -82,104 +68,29 @@ export function HistoryBriefItem({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#fffaf4',
-    borderColor: '#eadcc8',
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 12,
-    padding: 18,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    ...shadows.card,
+    padding: spacing.lg,
+    gap: spacing.md,
   },
-  header: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  date: {
-    color: '#2f241b',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  statusBadge: {
-    backgroundColor: '#efe2d0',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  statusPlayable: {
-    backgroundColor: '#dfeccf',
-  },
-  statusText: {
-    color: '#5d4b3a',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  statusPlayableText: {
-    color: '#4a6830',
-  },
-  details: {
-    gap: 6,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  label: {
-    color: '#8c7257',
-    fontSize: 14,
-    minWidth: 60,
-  },
-  value: {
-    color: '#40342a',
-    flex: 1,
-    fontSize: 14,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingTop: 4,
-  },
-  actionButton: {
-    borderColor: '#dcc6aa',
-    borderRadius: 14,
-    borderWidth: 1,
-    flex: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  actionText: {
-    color: '#7d5d40',
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  playButton: {
-    backgroundColor: '#9a5317',
-    borderColor: '#9a5317',
-  },
-  playText: {
-    color: '#fffaf4',
-  },
-  stopButton: {
-    backgroundColor: '#c24a3a',
-    borderColor: '#c24a3a',
-  },
-  stopText: {
-    color: '#fffaf4',
-  },
-  scriptBox: {
-    backgroundColor: '#f6efe6',
-    borderRadius: 14,
-    gap: 6,
-    padding: 14,
-  },
-  scriptLabel: {
-    color: '#9a5317',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  scriptContent: {
-    color: '#40342a',
-    fontSize: 14,
-    lineHeight: 22,
-  },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  date: { fontSize: 17, fontWeight: '700', color: colors.text },
+  statusBadge: { backgroundColor: colors.primarySoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
+  statusPlayable: { backgroundColor: colors.accentSoft },
+  statusText: { fontSize: 11, fontWeight: '600', color: colors.primary },
+  statusPlayableText: { color: colors.warning },
+  details: { gap: spacing.xs },
+  detailRow: { flexDirection: 'row', gap: spacing.sm },
+  label: { fontSize: 13, color: colors.textMuted, minWidth: 52 },
+  value: { fontSize: 13, color: colors.text, flex: 1 },
+  actions: { flexDirection: 'row', gap: spacing.sm, paddingTop: spacing.xs },
+  actionBtn: { flex: 1, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, paddingVertical: 10 },
+  actionText: { fontSize: 13, fontWeight: '600', textAlign: 'center', color: colors.textSecondary },
+  playBtn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  stopBtn: { backgroundColor: colors.danger, borderColor: colors.danger },
+  playText: { color: colors.surface },
+  scriptBox: { backgroundColor: colors.background, borderRadius: radius.sm, padding: spacing.md, gap: spacing.xs },
+  scriptLabel: { fontSize: 12, fontWeight: '700', color: colors.accent },
+  scriptContent: { fontSize: 14, lineHeight: 22, color: colors.text },
 });

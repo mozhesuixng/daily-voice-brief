@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors, radius, spacing } from '../theme/theme';
 
 type SettingToggleProps = {
   label: string;
@@ -7,12 +8,7 @@ type SettingToggleProps = {
   onToggle: (value: boolean) => void;
 };
 
-export function SettingToggle({
-  label,
-  description,
-  enabled,
-  onToggle,
-}: SettingToggleProps) {
+export function SettingToggle({ label, description, enabled, onToggle }: SettingToggleProps) {
   return (
     <View style={styles.container}>
       <View style={styles.textGroup}>
@@ -23,7 +19,6 @@ export function SettingToggle({
         onPress={() => onToggle(!enabled)}
         style={[styles.track, enabled && styles.trackOn]}
         accessibilityRole="switch"
-        accessibilityState={{ checked: enabled }}
       >
         <View style={[styles.thumb, enabled && styles.thumbOn]} />
       </Pressable>
@@ -33,49 +28,21 @@ export function SettingToggle({
 
 const styles = StyleSheet.create({
   container: {
-    alignItems: 'center',
-    backgroundColor: '#fffaf4',
-    borderColor: '#eadcc8',
-    borderRadius: 16,
-    borderWidth: 1,
-    flexDirection: 'row',
-    gap: 12,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     justifyContent: 'space-between',
-    padding: 16,
   },
-  textGroup: {
-    flex: 1,
-    gap: 4,
-  },
-  label: {
-    color: '#2f241b',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  description: {
-    color: '#8c7260',
-    fontSize: 13,
-    lineHeight: 18,
-  },
+  textGroup: { flex: 1, gap: spacing.xs },
+  label: { fontSize: 15, fontWeight: '600', color: colors.text },
+  description: { fontSize: 12, lineHeight: 18, color: colors.textMuted },
   track: {
-    backgroundColor: '#dacbb8',
-    borderRadius: 999,
-    height: 30,
-    justifyContent: 'center',
-    paddingHorizontal: 2,
-    width: 52,
+    width: 48, height: 28, borderRadius: 14,
+    backgroundColor: colors.border, justifyContent: 'center', paddingHorizontal: 2,
   },
-  trackOn: {
-    backgroundColor: '#9a5317',
-  },
+  trackOn: { backgroundColor: colors.accent },
   thumb: {
-    backgroundColor: '#fffaf4',
-    borderRadius: 999,
-    height: 24,
+    width: 22, height: 22, borderRadius: 11,
+    backgroundColor: colors.surface,
     transform: [{ translateX: 2 }],
-    width: 24,
   },
-  thumbOn: {
-    transform: [{ translateX: 24 }],
-  },
+  thumbOn: { transform: [{ translateX: 22 }] },
 });

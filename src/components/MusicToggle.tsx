@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors, radius, spacing } from '../theme/theme';
 
 type MusicToggleProps = {
   enabled: boolean;
@@ -7,45 +8,65 @@ type MusicToggleProps = {
 
 export function MusicToggle({ enabled, onToggle }: MusicToggleProps) {
   return (
-    <Pressable onPress={() => onToggle(!enabled)} style={styles.card}>
-      <View style={styles.textBlock}>
-        <Text style={styles.eyebrow}>背景音乐</Text>
-        <Text style={styles.body}>只演示开关状态，不播放真实 mp3，也不依赖本地音乐文件是否存在。</Text>
+    <Pressable onPress={() => onToggle(!enabled)} style={styles.row}>
+      <View style={styles.indicator}>
+        <View style={[styles.dot, enabled && styles.dotOn]} />
+        <View style={[styles.wave1, enabled && styles.waveActive]} />
+        <View style={[styles.wave2, enabled && styles.waveActive]} />
       </View>
-      <Switch
-        value={enabled}
-        onValueChange={onToggle}
-        trackColor={{ false: '#d6c8b8', true: '#b88b5a' }}
-        thumbColor="#fffaf4"
-      />
+      <View style={styles.textBlock}>
+        <Text style={styles.label}>背景音乐</Text>
+        <Text style={styles.body}>{enabled ? '电台模式已开启' : '电台模式已关闭'}</Text>
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    alignItems: 'center',
-    backgroundColor: '#fffaf4',
-    borderColor: '#eadcc8',
-    borderRadius: 24,
-    borderWidth: 1,
+  row: {
     flexDirection: 'row',
-    gap: 12,
-    justifyContent: 'space-between',
-    padding: 18,
+    alignItems: 'center',
+    gap: spacing.md,
   },
-  textBlock: {
-    flex: 1,
-    gap: 6,
+  indicator: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
   },
-  eyebrow: {
-    color: '#9a5317',
-    fontSize: 14,
-    fontWeight: '700',
+  dot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.border,
+    zIndex: 2,
   },
-  body: {
-    color: '#4f4338',
-    fontSize: 14,
-    lineHeight: 21,
+  dotOn: {
+    backgroundColor: colors.accent,
   },
+  wave1: {
+    position: 'absolute',
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  wave2: {
+    position: 'absolute',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  waveActive: {
+    borderColor: colors.accentSoft,
+  },
+  textBlock: { flex: 1, gap: 2 },
+  label: { fontSize: 14, fontWeight: '600', color: colors.text },
+  body: { fontSize: 12, color: colors.textMuted },
 });

@@ -7,21 +7,13 @@ export type City = {
 };
 
 export const CITIES: City[] = [
-  { id: 'beijing', name: '北京', latitude: 39.9042, longitude: 116.4074, timezone: 'Asia/Shanghai' },
-  { id: 'shanghai', name: '上海', latitude: 31.2304, longitude: 121.4737, timezone: 'Asia/Shanghai' },
-  { id: 'guangzhou', name: '广州', latitude: 23.1291, longitude: 113.2644, timezone: 'Asia/Shanghai' },
-  { id: 'shenzhen', name: '深圳', latitude: 22.5431, longitude: 114.0579, timezone: 'Asia/Shanghai' },
-  { id: 'chengdu', name: '成都', latitude: 30.5728, longitude: 104.0668, timezone: 'Asia/Shanghai' },
-  { id: 'wuhan', name: '武汉', latitude: 30.5928, longitude: 114.3055, timezone: 'Asia/Shanghai' },
-  { id: 'hangzhou', name: '杭州', latitude: 30.2741, longitude: 120.1551, timezone: 'Asia/Shanghai' },
+  { id: 'maanshan', name: '马鞍山', latitude: 31.6707, longitude: 118.5061, timezone: 'Asia/Shanghai' },
   { id: 'nanjing', name: '南京', latitude: 32.0603, longitude: 118.7969, timezone: 'Asia/Shanghai' },
-  { id: 'xian', name: '西安', latitude: 34.3416, longitude: 108.9398, timezone: 'Asia/Shanghai' },
-  { id: 'chongqing', name: '重庆', latitude: 29.4316, longitude: 106.9123, timezone: 'Asia/Shanghai' },
-  { id: 'suzhou', name: '苏州', latitude: 31.2990, longitude: 120.5853, timezone: 'Asia/Shanghai' },
-  { id: 'tokyo', name: '东京', latitude: 35.6762, longitude: 139.6503, timezone: 'Asia/Tokyo' },
+  { id: 'shanghai', name: '上海', latitude: 31.2304, longitude: 121.4737, timezone: 'Asia/Shanghai' },
+  { id: 'hangzhou', name: '杭州', latitude: 30.2741, longitude: 120.1551, timezone: 'Asia/Shanghai' },
 ];
 
-export const DEFAULT_CITY_ID = 'beijing';
+export const DEFAULT_CITY_ID = 'maanshan';
 
 export function getCityById(id: string): City | undefined {
   return CITIES.find((c) => c.id === id);

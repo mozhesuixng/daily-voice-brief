@@ -85,18 +85,18 @@ export async function clearBriefHistory(): Promise<void> {
 
 export function getDefaultUserSettings(): UserSettings {
   return {
-    cityId: 'beijing',
-    cityName: '北京',
+    cityId: 'maanshan',
+    cityName: '马鞍山',
     voiceModeId: 'warm_morning',
     musicId: 'morning_lofi',
     useAiPolish: false,
     maxNewsCount: 3,
     weatherLocation: {
       mode: 'manual',
-      cityId: 'beijing',
-      cityName: '北京',
-      latitude: 39.9042,
-      longitude: 116.4074,
+      cityId: 'maanshan',
+      cityName: '马鞍山',
+      latitude: 31.6707,
+      longitude: 118.5061,
       timezone: 'Asia/Shanghai',
     },
   };
@@ -109,10 +109,10 @@ function ensureWeatherLocation(settings: UserSettings): UserSettings {
     ...settings,
     weatherLocation: {
       mode: 'manual',
-      cityId: settings.cityId,
-      cityName: settings.cityName,
-      latitude: 39.9042,
-      longitude: 116.4074,
+      cityId: 'maanshan',
+      cityName: '马鞍山',
+      latitude: 31.6707,
+      longitude: 118.5061,
       timezone: 'Asia/Shanghai',
     },
   };

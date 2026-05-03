@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { colors, radius, shadows, spacing } from '../theme/theme';
 
 export type NewsItem = {
   title: string;
@@ -6,22 +7,21 @@ export type NewsItem = {
   summary: string;
 };
 
-type NewsCardProps = {
-  items: NewsItem[];
-};
+type NewsCardProps = { items: NewsItem[] };
 
 export function NewsCard({ items }: NewsCardProps) {
   return (
     <View style={styles.card}>
-      <Text style={styles.eyebrow}>AI 热点</Text>
-
+      <Text style={styles.eyebrow}>今日热点</Text>
       {items.map((item, index) => (
-        <View key={`${item.source}-${item.title}`} style={[styles.newsItem, index === items.length - 1 && styles.lastItem]}>
-          <View style={styles.newsHeader}>
-            <Text style={styles.newsTitle}>{item.title}</Text>
-            <Text style={styles.newsSource}>{item.source}</Text>
+        <View key={`${item.source}-${item.title}`} style={[styles.item, index === items.length - 1 && styles.itemLast]}>
+          <View style={styles.itemHeader}>
+            <Text style={styles.itemTitle}>{item.title}</Text>
+            <View style={styles.sourceBadge}>
+              <Text style={styles.sourceText}>{item.source}</Text>
+            </View>
           </View>
-          <Text style={styles.newsSummary}>{item.summary}</Text>
+          <Text style={styles.itemSummary}>{item.summary}</Text>
         </View>
       ))}
     </View>
@@ -30,44 +30,29 @@ export function NewsCard({ items }: NewsCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#fffaf4',
-    borderColor: '#eadcc8',
-    borderRadius: 24,
-    borderWidth: 1,
-    gap: 14,
-    padding: 18,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    ...shadows.card,
+    padding: spacing.lg,
+    gap: spacing.md,
   },
-  eyebrow: {
-    color: '#9a5317',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  newsItem: {
-    borderBottomColor: '#efe2d0',
+  eyebrow: { fontSize: 12, fontWeight: '600', letterSpacing: 1, color: colors.accent, textTransform: 'uppercase' },
+  item: {
+    gap: spacing.xs,
+    paddingBottom: spacing.md,
     borderBottomWidth: 1,
-    gap: 6,
-    paddingBottom: 14,
+    borderBottomColor: colors.borderWarm,
   },
-  lastItem: {
-    borderBottomWidth: 0,
-    paddingBottom: 0,
+  itemLast: { borderBottomWidth: 0, paddingBottom: 0 },
+  itemHeader: { gap: spacing.xs },
+  itemTitle: { fontSize: 16, fontWeight: '700', color: colors.text, lineHeight: 22 },
+  sourceBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.primarySoft,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
   },
-  newsHeader: {
-    gap: 4,
-  },
-  newsTitle: {
-    color: '#2f241b',
-    fontSize: 16,
-    fontWeight: '700',
-    lineHeight: 22,
-  },
-  newsSource: {
-    color: '#8c7257',
-    fontSize: 13,
-  },
-  newsSummary: {
-    color: '#4f4338',
-    fontSize: 14,
-    lineHeight: 21,
-  },
+  sourceText: { fontSize: 11, fontWeight: '600', color: colors.primary },
+  itemSummary: { fontSize: 14, lineHeight: 21, color: colors.textSecondary },
 });
