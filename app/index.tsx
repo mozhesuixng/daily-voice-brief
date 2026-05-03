@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AdviceCard } from '../src/components/AdviceCard';
@@ -9,9 +9,15 @@ import { ScriptPreview } from '../src/components/ScriptPreview';
 import { WeatherCard } from '../src/components/WeatherCard';
 
 import { mockNewsItems, mockSettings, mockWeather } from '../src/config/mockData';
+import { useBackgroundMusic } from '../src/hooks/useBackgroundMusic';
 import { generateDailyAdvice, generateDailyScript } from '../src/services/scriptService';
 import { speakText, stopSpeaking } from '../src/services/speechService';
 import { generateWeatherAdvice } from '../src/utils/weatherRules';
+
+// 背景音乐资源：将 mp3 放入 assets/music/ 后，通过 require 引用。
+// 如果文件不存在，Metro 打包时会报错，届时请检查 assets/music/ 目录。
+// 后续可替换为 commute_beat.mp3 / night_calm.mp3。
+const musicSource = require('../assets/music/morning_lofi.mp3');
 
 const todayDate = '2026-05-03';
 
@@ -38,6 +44,10 @@ export default function HomeScreen() {
   const [musicEnabled, setMusicEnabled] = useState(true);
   const [scriptExpanded, setScriptExpanded] = useState(false);
 
+  const music = useBackgroundMusic(musicSource);
+  const musicRef = useRef(music);
+  musicRef.current = music;
+
   const statusText = useMemo(() => {
     switch (playStatus) {
       case 'playing':
@@ -49,29 +59,50 @@ export default function HomeScreen() {
     }
   }, [playStatus]);
 
-  const handlePrimaryAction = () => {
+  const stopAll = useCallback(() => {
+    stopSpeaking();
+    music.stop();
+    setPlayStatus('idle');
+  }, [music]);
+
+  const handlePrimaryAction = useCallback(() => {
     if (playStatus === 'playing') {
-      stopSpeaking();
-      setPlayStatus('idle');
+      stopAll();
       return;
+    }
+
+    if (musicEnabled) {
+      music.play();
     }
 
     speakText(generatedScript, {
       ...TTS_OPTIONS,
       onStart: () => setPlayStatus('playing'),
-      onDone: () => setPlayStatus('idle'),
-      onStopped: () => setPlayStatus('idle'),
+      onDone: () => {
+        music.stop();
+        setPlayStatus('idle');
+      },
+      onStopped: () => {
+        music.stop();
+        setPlayStatus('idle');
+      },
       onError: (msg) => {
+        music.stop();
         setPlayStatus('idle');
         Alert.alert('TTS 播报失败', msg);
       },
     });
-  };
+  }, [playStatus, musicEnabled, music, stopAll]);
 
-  const handleReset = () => {
-    stopSpeaking();
-    setPlayStatus('idle');
-  };
+  const handleReset = useCallback(() => {
+    stopAll();
+  }, [stopAll]);
+
+  useEffect(() => {
+    if (!musicEnabled && playStatus === 'playing') {
+      music.stop();
+    }
+  }, [musicEnabled, playStatus, music]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
