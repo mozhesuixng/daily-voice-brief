@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { DailyBrief } from '../types/brief';
+import type { UserSettings } from '../types/settings';
 
 const TODAY_BRIEF_KEY = 'DAILY_BRIEF_TODAY';
 const HISTORY_KEY = 'DAILY_BRIEF_HISTORY';
+const SETTINGS_KEY = 'USER_SETTINGS';
 const MAX_HISTORY = 7;
 
 function safeParse<T>(json: string | null, fallback: T): T {
@@ -78,5 +80,36 @@ export async function clearBriefHistory(): Promise<void> {
     await AsyncStorage.removeItem(HISTORY_KEY);
   } catch (e) {
     console.warn('清除历史声报失败:', e);
+  }
+}
+
+export function getDefaultUserSettings(): UserSettings {
+  return {
+    cityId: 'tokyo',
+    cityName: '东京',
+    voiceModeId: 'warm_morning',
+    musicId: 'morning_lofi',
+    useAiPolish: false,
+    maxNewsCount: 3,
+  };
+}
+
+export async function getUserSettings(): Promise<UserSettings> {
+  try {
+    const json = await AsyncStorage.getItem(SETTINGS_KEY);
+    if (!json) return getDefaultUserSettings();
+    const parsed = safeParse<UserSettings>(json, getDefaultUserSettings());
+    return { ...getDefaultUserSettings(), ...parsed };
+  } catch (e) {
+    console.warn('读取用户设置失败:', e);
+    return getDefaultUserSettings();
+  }
+}
+
+export async function saveUserSettings(settings: UserSettings): Promise<void> {
+  try {
+    await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch (e) {
+    console.warn('保存用户设置失败:', e);
   }
 }

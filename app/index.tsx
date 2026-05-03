@@ -8,9 +8,11 @@ import { PlayerControls, type PlayStatus } from '../src/components/PlayerControl
 import { ScriptPreview } from '../src/components/ScriptPreview';
 import { WeatherCard } from '../src/components/WeatherCard';
 
-import { getDefaultCity } from '../src/config/cities';
-import { mockNewsItems, mockSettings, mockWeather } from '../src/config/mockData';
+import { CITIES, getCityById } from '../src/config/cities';
+import { mockNewsItems, mockWeather } from '../src/config/mockData';
 import { DEFAULT_MUSIC_SOURCE } from '../src/config/musicAssets';
+import { isMusicEnabled } from '../src/config/musicOptions';
+import { getVoiceModeById } from '../src/config/voiceModes';
 import { useBackgroundMusic } from '../src/hooks/useBackgroundMusic';
 import { getLatestAiNews } from '../src/services/rssService';
 import { generateDailyAdvice, generateDailyScript } from '../src/services/scriptService';
@@ -19,11 +21,13 @@ import {
   addBriefToHistory,
   clearTodayBrief,
   getTodayBrief,
+  getUserSettings,
   saveTodayBrief,
 } from '../src/services/storageService';
 import { getTodayWeather } from '../src/services/weatherService';
 import type { DailyBrief } from '../src/types/brief';
 import type { NewsItem } from '../src/types/news';
+import type { UserSettings } from '../src/types/settings';
 import type { WeatherSummary } from '../src/types/weather';
 import { generateWeatherAdvice } from '../src/utils/weatherRules';
 
@@ -44,6 +48,7 @@ function buildDailyBrief(
   news: NewsItem[],
   advice: string,
   script: string,
+  settings: UserSettings,
 ): DailyBrief {
   return {
     id: `${date}-${weather.cityName}-${Date.now()}`,
@@ -53,17 +58,11 @@ function buildDailyBrief(
     news,
     advice,
     script,
-    voiceModeId: mockSettings.voiceModeId,
-    musicId: mockSettings.musicId,
+    voiceModeId: settings.voiceModeId,
+    musicId: settings.musicId,
     createdAt: new Date().toISOString(),
   };
 }
-
-const TTS_OPTIONS = {
-  rate: 0.9,
-  pitch: 1.05,
-  language: 'zh-CN',
-};
 
 export default function HomeScreen() {
   const [playStatus, setPlayStatus] = useState<PlayStatus>('idle');
@@ -80,6 +79,7 @@ export default function HomeScreen() {
 
   const [fromCache, setFromCache] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
+  const [settings, setSettings] = useState<UserSettings | null>(null);
 
   const music = useBackgroundMusic(DEFAULT_MUSIC_SOURCE);
 
@@ -91,6 +91,20 @@ export default function HomeScreen() {
 
   const todayDate = useMemo(() => getTodayDate(), []);
 
+  const userSettings: UserSettings = settings ?? {
+    cityId: 'tokyo',
+    cityName: '东京',
+    voiceModeId: 'warm_morning',
+    musicId: 'morning_lofi',
+    useAiPolish: false,
+    maxNewsCount: 3,
+  };
+
+  const voiceMode = useMemo(
+    () => getVoiceModeById(userSettings.voiceModeId),
+    [userSettings.voiceModeId],
+  );
+
   const generatedScript = useMemo(
     () =>
       generateDailyScript({
@@ -98,9 +112,9 @@ export default function HomeScreen() {
         cityName: weather.cityName,
         weather,
         news,
-        settings: mockSettings,
+        settings: userSettings,
       }),
-    [weather, news, todayDate],
+    [weather, news, todayDate, userSettings],
   );
 
   const dailyAdvice = useMemo(() => generateDailyAdvice(weather, news), [weather, news]);
@@ -108,9 +122,11 @@ export default function HomeScreen() {
 
   const generatedScriptRef = useRef(generatedScript);
   generatedScriptRef.current = generatedScript;
+  const settingsRef = useRef(userSettings);
+  settingsRef.current = userSettings;
 
   const fetchAndGenerate = useCallback(
-    async (isRegenerate: boolean) => {
+    async (isRegenerate: boolean, currentSettings: UserSettings) => {
       if (isRegenerate) {
         setRegenerating(true);
         await clearTodayBrief();
@@ -122,7 +138,7 @@ export default function HomeScreen() {
       setNewsError(null);
       setFromCache(false);
 
-      const city = getDefaultCity();
+      const city = getCityById(currentSettings.cityId) ?? CITIES[0];
 
       const weatherPromise = getTodayWeather(city)
         .then((data) => {
@@ -137,7 +153,7 @@ export default function HomeScreen() {
         })
         .finally(() => setWeatherLoading(false));
 
-      const newsPromise = getLatestAiNews(3)
+      const newsPromise = getLatestAiNews(currentSettings.maxNewsCount)
         .then((items) => {
           setNewsData(items);
           return items;
@@ -158,10 +174,17 @@ export default function HomeScreen() {
         cityName: finalWeather.cityName,
         weather: finalWeather,
         news: finalNews,
-        settings: mockSettings,
+        settings: currentSettings,
       });
 
-      const brief = buildDailyBrief(todayDate, finalWeather, finalNews, advice, script);
+      const brief = buildDailyBrief(
+        todayDate,
+        finalWeather,
+        finalNews,
+        advice,
+        script,
+        currentSettings,
+      );
       await saveTodayBrief(brief);
       await addBriefToHistory(brief);
 
@@ -172,26 +195,30 @@ export default function HomeScreen() {
     [todayDate],
   );
 
+  const fetchAndGenerateRef = useRef(fetchAndGenerate);
+  fetchAndGenerateRef.current = fetchAndGenerate;
+
   useEffect(() => {
     let cancelled = false;
 
     async function load() {
+      const userSettingsData = await getUserSettings();
+      if (cancelled) return;
+      setSettings(userSettingsData);
+      setMusicEnabled(isMusicEnabled(userSettingsData.musicId));
+
       const cached = await getTodayBrief();
 
       if (cached && cached.date === todayDate) {
-        if (!cancelled) {
-          setWeatherData(cached.weather);
-          setWeatherLoading(false);
-          setNewsData(cached.news);
-          setNewsLoading(false);
-          setFromCache(true);
-        }
+        setWeatherData(cached.weather);
+        setWeatherLoading(false);
+        setNewsData(cached.news);
+        setNewsLoading(false);
+        setFromCache(true);
         return;
       }
 
-      if (!cancelled) {
-        await fetchAndGenerate(false);
-      }
+      await fetchAndGenerateRef.current(false, userSettingsData);
     }
 
     load();
@@ -199,10 +226,10 @@ export default function HomeScreen() {
     return () => {
       cancelled = true;
     };
-  }, [todayDate, fetchAndGenerate]);
+  }, [todayDate]);
 
   const handleRegenerate = useCallback(() => {
-    fetchAndGenerate(true);
+    fetchAndGenerate(true, settingsRef.current);
   }, [fetchAndGenerate]);
 
   const statusText = useMemo(() => {
@@ -233,7 +260,9 @@ export default function HomeScreen() {
     }
 
     speakText(generatedScriptRef.current, {
-      ...TTS_OPTIONS,
+      rate: voiceMode.rate,
+      pitch: voiceMode.pitch,
+      language: voiceMode.language,
       onStart: () => setPlayStatus('playing'),
       onDone: () => {
         music.stop();
@@ -249,7 +278,7 @@ export default function HomeScreen() {
         Alert.alert('TTS 播报失败', msg);
       },
     });
-  }, [playStatus, musicEnabled, music, stopAll]);
+  }, [playStatus, musicEnabled, music, voiceMode, stopAll]);
 
   const handleReset = useCallback(() => {
     stopAll();
@@ -283,7 +312,9 @@ export default function HomeScreen() {
 
         {fromCache ? (
           <View style={styles.hintCard}>
-            <Text style={styles.hintText}>已加载今日缓存</Text>
+            <Text style={styles.hintText}>
+              已加载今日缓存。设置变更后请重新生成以应用新设置。
+            </Text>
           </View>
         ) : null}
 
