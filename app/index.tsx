@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AdviceCard } from '../src/components/AdviceCard';
 import { MusicToggle } from '../src/components/MusicToggle';
@@ -10,6 +10,7 @@ import { WeatherCard } from '../src/components/WeatherCard';
 
 import { mockNewsItems, mockSettings, mockWeather } from '../src/config/mockData';
 import { generateDailyAdvice, generateDailyScript } from '../src/services/scriptService';
+import { speakText, stopSpeaking } from '../src/services/speechService';
 import { generateWeatherAdvice } from '../src/utils/weatherRules';
 
 const todayDate = '2026-05-03';
@@ -25,6 +26,12 @@ const generatedScript = generateDailyScript({
 });
 
 const weatherAdvice = generateWeatherAdvice(mockWeather);
+
+const TTS_OPTIONS = {
+  rate: 0.9,
+  pitch: 1.05,
+  language: 'zh-CN',
+};
 
 export default function HomeScreen() {
   const [playStatus, setPlayStatus] = useState<PlayStatus>('idle');
@@ -43,16 +50,26 @@ export default function HomeScreen() {
   }, [playStatus]);
 
   const handlePrimaryAction = () => {
-    setPlayStatus((current) => {
-      if (current === 'playing') {
-        return 'paused';
-      }
+    if (playStatus === 'playing') {
+      stopSpeaking();
+      setPlayStatus('idle');
+      return;
+    }
 
-      return 'playing';
+    speakText(generatedScript, {
+      ...TTS_OPTIONS,
+      onStart: () => setPlayStatus('playing'),
+      onDone: () => setPlayStatus('idle'),
+      onStopped: () => setPlayStatus('idle'),
+      onError: (msg) => {
+        setPlayStatus('idle');
+        Alert.alert('TTS 播报失败', msg);
+      },
     });
   };
 
   const handleReset = () => {
+    stopSpeaking();
     setPlayStatus('idle');
   };
 

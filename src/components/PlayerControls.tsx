@@ -17,7 +17,7 @@ export function PlayerControls({
 }: PlayerControlsProps) {
   const buttonText =
     playStatus === 'playing'
-      ? '暂停今日声报'
+      ? '停止播放'
       : playStatus === 'paused'
         ? '继续播放'
         : '播放今日声报';
@@ -32,7 +32,7 @@ export function PlayerControls({
       </View>
 
       <Text style={styles.helper}>
-        当前是 mock 播放状态演示，不接真实 TTS，也不会播放真实音频。
+        使用 Android 系统 TTS 朗读播报稿，点击停止可中断朗读。
       </Text>
 
       <Pressable onPress={onPrimaryAction} style={styles.primaryButton}>
