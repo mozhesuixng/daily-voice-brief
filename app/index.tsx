@@ -8,15 +8,14 @@ import { PlayerControls, type PlayStatus } from '../src/components/PlayerControl
 import { ScriptPreview } from '../src/components/ScriptPreview';
 import { WeatherCard } from '../src/components/WeatherCard';
 
-import { CITIES, getCityById } from '../src/config/cities';
 import { mockNewsItems, mockWeather } from '../src/config/mockData';
 import { DEFAULT_MUSIC_SOURCE } from '../src/config/musicAssets';
 import { isMusicEnabled } from '../src/config/musicOptions';
 import { getVoiceModeById } from '../src/config/voiceModes';
 import { useBackgroundMusic } from '../src/hooks/useBackgroundMusic';
 import { getLatestAiNews } from '../src/services/rssService';
-import { generateDailyAdvice, generateDailyScript } from '../src/services/scriptService';
-import { speakText, stopSpeaking } from '../src/services/speechService';
+import { generateDailyAdvice, generateDailyScript, generateDailyScriptSegments } from '../src/services/scriptService';
+import { speakSegments, speakText, stopSpeaking } from '../src/services/speechService';
 import {
   addBriefToHistory,
   clearTodayBrief,
@@ -27,7 +26,7 @@ import {
 import { getTodayWeather } from '../src/services/weatherService';
 import type { DailyBrief } from '../src/types/brief';
 import type { NewsItem } from '../src/types/news';
-import type { UserSettings } from '../src/types/settings';
+import type { UserSettings, WeatherLocation } from '../src/types/settings';
 import type { WeatherSummary } from '../src/types/weather';
 import { generateWeatherAdvice } from '../src/utils/weatherRules';
 
@@ -40,6 +39,19 @@ function getTodayDate(): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+function getLocationFromSettings(settings: UserSettings): WeatherLocation {
+  if (settings.weatherLocation) return settings.weatherLocation;
+
+  return {
+    mode: 'manual',
+    cityId: settings.cityId,
+    cityName: settings.cityName,
+    latitude: 39.9042,
+    longitude: 116.4074,
+    timezone: 'Asia/Shanghai',
+  };
 }
 
 function buildDailyBrief(
@@ -64,6 +76,23 @@ function buildDailyBrief(
   };
 }
 
+const DEFAULT_SETTINGS: UserSettings = {
+  cityId: 'beijing',
+  cityName: '北京',
+  voiceModeId: 'warm_morning',
+  musicId: 'morning_lofi',
+  useAiPolish: false,
+  maxNewsCount: 3,
+  weatherLocation: {
+    mode: 'manual',
+    cityId: 'beijing',
+    cityName: '北京',
+    latitude: 39.9042,
+    longitude: 116.4074,
+    timezone: 'Asia/Shanghai',
+  },
+};
+
 export default function HomeScreen() {
   const [playStatus, setPlayStatus] = useState<PlayStatus>('idle');
   const [musicEnabled, setMusicEnabled] = useState(true);
@@ -79,7 +108,8 @@ export default function HomeScreen() {
 
   const [fromCache, setFromCache] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
-  const [settings, setSettings] = useState<UserSettings | null>(null);
+  const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
+  const [locationMismatch, setLocationMismatch] = useState(false);
 
   const music = useBackgroundMusic(DEFAULT_MUSIC_SOURCE);
 
@@ -91,14 +121,7 @@ export default function HomeScreen() {
 
   const todayDate = useMemo(() => getTodayDate(), []);
 
-  const userSettings: UserSettings = settings ?? {
-    cityId: 'tokyo',
-    cityName: '东京',
-    voiceModeId: 'warm_morning',
-    musicId: 'morning_lofi',
-    useAiPolish: false,
-    maxNewsCount: 3,
-  };
+  const userSettings: UserSettings = settings;
 
   const voiceMode = useMemo(
     () => getVoiceModeById(userSettings.voiceModeId),
@@ -117,9 +140,23 @@ export default function HomeScreen() {
     [weather, news, todayDate, userSettings],
   );
 
+  const scriptSegments = useMemo(
+    () =>
+      generateDailyScriptSegments({
+        date: todayDate,
+        cityName: weather.cityName,
+        weather,
+        news,
+        settings: userSettings,
+      }),
+    [weather, news, todayDate, userSettings],
+  );
+
   const dailyAdvice = useMemo(() => generateDailyAdvice(weather, news), [weather, news]);
   const weatherAdvice = useMemo(() => generateWeatherAdvice(weather), [weather]);
 
+  const scriptSegmentsRef = useRef(scriptSegments);
+  scriptSegmentsRef.current = scriptSegments;
   const generatedScriptRef = useRef(generatedScript);
   generatedScriptRef.current = generatedScript;
   const settingsRef = useRef(userSettings);
@@ -137,10 +174,11 @@ export default function HomeScreen() {
       setNewsLoading(true);
       setNewsError(null);
       setFromCache(false);
+      setLocationMismatch(false);
 
-      const city = getCityById(currentSettings.cityId) ?? CITIES[0];
+      const loc = getLocationFromSettings(currentSettings);
 
-      const weatherPromise = getTodayWeather(city)
+      const weatherPromise = getTodayWeather(loc)
         .then((data) => {
           setWeatherData(data);
           return data;
@@ -215,6 +253,11 @@ export default function HomeScreen() {
         setNewsData(cached.news);
         setNewsLoading(false);
         setFromCache(true);
+
+        const currentLoc = getLocationFromSettings(userSettingsData);
+        if (cached.cityName !== currentLoc.cityName) {
+          setLocationMismatch(true);
+        }
         return;
       }
 
@@ -259,25 +302,51 @@ export default function HomeScreen() {
       music.play();
     }
 
-    speakText(generatedScriptRef.current, {
-      rate: voiceMode.rate,
-      pitch: voiceMode.pitch,
-      language: voiceMode.language,
-      onStart: () => setPlayStatus('playing'),
-      onDone: () => {
-        music.stop();
-        setPlayStatus('idle');
-      },
-      onStopped: () => {
-        music.stop();
-        setPlayStatus('idle');
-      },
-      onError: (msg) => {
-        music.stop();
-        setPlayStatus('idle');
-        Alert.alert('TTS 播报失败', msg);
-      },
-    });
+    const segments = scriptSegmentsRef.current;
+    const fullScript = generatedScriptRef.current;
+
+    if (segments && segments.length > 0) {
+      speakSegments(segments, {
+        rate: voiceMode.rate,
+        pitch: voiceMode.pitch,
+        language: voiceMode.language,
+        pauseMs: 450,
+        onStart: () => setPlayStatus('playing'),
+        onDone: () => {
+          music.stop();
+          setPlayStatus('idle');
+        },
+        onStopped: () => {
+          music.stop();
+          setPlayStatus('idle');
+        },
+        onError: (msg) => {
+          music.stop();
+          setPlayStatus('idle');
+          Alert.alert('TTS 播报失败', msg);
+        },
+      });
+    } else {
+      speakText(fullScript, {
+        rate: voiceMode.rate,
+        pitch: voiceMode.pitch,
+        language: voiceMode.language,
+        onStart: () => setPlayStatus('playing'),
+        onDone: () => {
+          music.stop();
+          setPlayStatus('idle');
+        },
+        onStopped: () => {
+          music.stop();
+          setPlayStatus('idle');
+        },
+        onError: (msg) => {
+          music.stop();
+          setPlayStatus('idle');
+          Alert.alert('TTS 播报失败', msg);
+        },
+      });
+    }
   }, [playStatus, musicEnabled, music, voiceMode, stopAll]);
 
   const handleReset = useCallback(() => {
@@ -314,6 +383,15 @@ export default function HomeScreen() {
           <View style={styles.hintCard}>
             <Text style={styles.hintText}>
               已加载今日缓存。设置变更后请重新生成以应用新设置。
+            </Text>
+          </View>
+        ) : null}
+
+        {locationMismatch ? (
+          <View style={styles.warnCard}>
+            <Text style={styles.warnText}>
+              天气位置已更改为{getLocationFromSettings(userSettings).cityName}
+              ，请重新生成今日声报。
             </Text>
           </View>
         ) : null}
@@ -436,6 +514,18 @@ const styles = StyleSheet.create({
   },
   hintText: {
     color: '#8b7b67',
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  warnCard: {
+    backgroundColor: '#fef3e0',
+    borderColor: '#e8c870',
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 10,
+  },
+  warnText: {
+    color: '#8b6914',
     fontSize: 13,
     textAlign: 'center',
   },

@@ -85,12 +85,36 @@ export async function clearBriefHistory(): Promise<void> {
 
 export function getDefaultUserSettings(): UserSettings {
   return {
-    cityId: 'tokyo',
-    cityName: '东京',
+    cityId: 'beijing',
+    cityName: '北京',
     voiceModeId: 'warm_morning',
     musicId: 'morning_lofi',
     useAiPolish: false,
     maxNewsCount: 3,
+    weatherLocation: {
+      mode: 'manual',
+      cityId: 'beijing',
+      cityName: '北京',
+      latitude: 39.9042,
+      longitude: 116.4074,
+      timezone: 'Asia/Shanghai',
+    },
+  };
+}
+
+function ensureWeatherLocation(settings: UserSettings): UserSettings {
+  if (settings.weatherLocation) return settings;
+
+  return {
+    ...settings,
+    weatherLocation: {
+      mode: 'manual',
+      cityId: settings.cityId,
+      cityName: settings.cityName,
+      latitude: 39.9042,
+      longitude: 116.4074,
+      timezone: 'Asia/Shanghai',
+    },
   };
 }
 
@@ -99,7 +123,8 @@ export async function getUserSettings(): Promise<UserSettings> {
     const json = await AsyncStorage.getItem(SETTINGS_KEY);
     if (!json) return getDefaultUserSettings();
     const parsed = safeParse<UserSettings>(json, getDefaultUserSettings());
-    return { ...getDefaultUserSettings(), ...parsed };
+    const merged = { ...getDefaultUserSettings(), ...parsed };
+    return ensureWeatherLocation(merged);
   } catch (e) {
     console.warn('读取用户设置失败:', e);
     return getDefaultUserSettings();

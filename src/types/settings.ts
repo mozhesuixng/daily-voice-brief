@@ -1,3 +1,12 @@
+export type WeatherLocation = {
+  mode: 'manual' | 'gps';
+  cityId?: string;
+  cityName: string;
+  latitude: number;
+  longitude: number;
+  timezone: string;
+};
+
 export type UserSettings = {
   cityId: string;
   cityName: string;
@@ -5,4 +14,5 @@ export type UserSettings = {
   musicId: string;
   useAiPolish: boolean;
   maxNewsCount: number;
+  weatherLocation?: WeatherLocation;
 };

@@ -1,5 +1,5 @@
 import type { WeatherSummary } from '../types/weather';
-import type { City } from '../config/cities';
+import type { WeatherLocation } from '../types/settings';
 import { generateWeatherAdvice } from '../utils/weatherRules';
 
 const OPEN_METEO_FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
@@ -57,7 +57,7 @@ function wmoWeatherCodeToText(code: number): string {
   }
 }
 
-function buildWeatherSummary(city: City, daily: DailyForecast): WeatherSummary {
+function buildWeatherSummary(location: WeatherLocation, daily: DailyForecast): WeatherSummary {
   const tempMin = Math.round(daily.temperature_2m_min[0]);
   const tempMax = Math.round(daily.temperature_2m_max[0]);
   const rainProb = daily.precipitation_probability_max[0] ?? 0;
@@ -65,10 +65,10 @@ function buildWeatherSummary(city: City, daily: DailyForecast): WeatherSummary {
   const weatherCode = daily.weather_code[0] ?? 2;
   const weatherText = wmoWeatherCodeToText(weatherCode);
 
-  const summary = `${city.name}今日${weatherText}，气温 ${tempMin} 到 ${tempMax} 度。`;
+  const summary = `${location.cityName}今日${weatherText}，气温 ${tempMin} 到 ${tempMax} 度。`;
 
   const weatherData: WeatherSummary = {
-    cityName: city.name,
+    cityName: location.cityName,
     weatherText,
     temperatureMin: tempMin,
     temperatureMax: tempMax,
@@ -83,12 +83,12 @@ function buildWeatherSummary(city: City, daily: DailyForecast): WeatherSummary {
   return weatherData;
 }
 
-export async function getTodayWeather(city: City): Promise<WeatherSummary> {
+export async function getTodayWeather(location: WeatherLocation): Promise<WeatherSummary> {
   const params = new URLSearchParams({
-    latitude: String(city.latitude),
-    longitude: String(city.longitude),
+    latitude: String(location.latitude),
+    longitude: String(location.longitude),
     daily: 'temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,wind_speed_10m_max',
-    timezone: city.timezone,
+    timezone: location.timezone,
     forecast_days: '1',
   });
 
@@ -106,5 +106,5 @@ export async function getTodayWeather(city: City): Promise<WeatherSummary> {
     throw new Error('Open-Meteo 返回数据格式异常');
   }
 
-  return buildWeatherSummary(city, json.daily as DailyForecast);
+  return buildWeatherSummary(location, json.daily as DailyForecast);
 }
