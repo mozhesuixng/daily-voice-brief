@@ -3,46 +3,28 @@ import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AdviceCard } from '../src/components/AdviceCard';
 import { MusicToggle } from '../src/components/MusicToggle';
-import { NewsCard, type NewsItem } from '../src/components/NewsCard';
+import { NewsCard } from '../src/components/NewsCard';
 import { PlayerControls, type PlayStatus } from '../src/components/PlayerControls';
 import { ScriptPreview } from '../src/components/ScriptPreview';
 import { WeatherCard } from '../src/components/WeatherCard';
 
-const weatherMock = {
-  city: '东京',
-  condition: '晴转多云',
-  temperatureRange: '18°C - 24°C',
-  rainHint: '降雨概率 20%，今天不用特地带伞。',
-  commuteAdvice: '早晚温差轻微，通勤时穿轻薄外套会更舒服。',
-};
+import { mockNewsItems, mockSettings, mockWeather } from '../src/config/mockData';
+import { generateDailyAdvice, generateDailyScript } from '../src/services/scriptService';
+import { generateWeatherAdvice } from '../src/utils/weatherRules';
 
-const newsMock: NewsItem[] = [
-  {
-    title: '端侧 AI 能力继续加速落地',
-    source: '量子位',
-    summary: '多家厂商把模型能力继续压缩到移动端，应用体验更强调响应速度与离线可用性。',
-  },
-  {
-    title: 'AI Agent 工具链开始走向轻量协作',
-    source: '机器之心',
-    summary: '团队更关注任务拆分、流程透明和低门槛集成，而不是单点炫技能力。',
-  },
-  {
-    title: '企业部署 AI 时更重视成本与稳定性',
-    source: 'InfoQ',
-    summary: '今年的行业讨论明显更偏向长期运营，关注可维护性、准确率和基础设施成本。',
-  },
-];
+const todayDate = '2026-05-03';
 
-const adviceMock = '先处理最重要的一件事，把节奏稳住，今天就会顺很多。';
+const dailyAdvice = generateDailyAdvice(mockWeather, mockNewsItems);
 
-const scriptMock = `早上好，这里是你的每日声报。
+const generatedScript = generateDailyScript({
+  date: todayDate,
+  cityName: mockWeather.cityName,
+  weather: mockWeather,
+  news: mockNewsItems,
+  settings: mockSettings,
+});
 
-今天东京天气晴转多云，气温在 18 到 24 度之间，降雨概率不高，可以轻装出门。
-
-AI 热点方面，端侧 AI 继续推进，轻量化 Agent 工具链开始升温，企业也更关注稳定落地与成本控制。
-
-今天的建议是，先做最重要的一件事，把注意力留给真正关键的任务。`;
+const weatherAdvice = generateWeatherAdvice(mockWeather);
 
 export default function HomeScreen() {
   const [playStatus, setPlayStatus] = useState<PlayStatus>('idle');
@@ -93,22 +75,22 @@ export default function HomeScreen() {
         />
 
         <WeatherCard
-          city={weatherMock.city}
-          condition={weatherMock.condition}
-          temperatureRange={weatherMock.temperatureRange}
-          rainHint={weatherMock.rainHint}
-          commuteAdvice={weatherMock.commuteAdvice}
+          city={mockWeather.cityName}
+          condition={mockWeather.weatherText}
+          temperatureRange={`${mockWeather.temperatureMin}°C - ${mockWeather.temperatureMax}°C`}
+          rainHint={`降雨概率 ${mockWeather.rainProbability}%，${mockWeather.advice}`}
+          commuteAdvice={weatherAdvice}
         />
 
-        <NewsCard items={newsMock} />
+        <NewsCard items={mockNewsItems} />
 
-        <AdviceCard advice={adviceMock} />
+        <AdviceCard advice={dailyAdvice} />
 
         <MusicToggle enabled={musicEnabled} onToggle={setMusicEnabled} />
 
         <ScriptPreview
           expanded={scriptExpanded}
-          script={scriptMock}
+          script={generatedScript}
           onToggle={() => setScriptExpanded((current) => !current)}
         />
       </ScrollView>
