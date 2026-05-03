@@ -12,13 +12,16 @@ import { getDefaultCity } from '../src/config/cities';
 import { mockNewsItems, mockSettings, mockWeather } from '../src/config/mockData';
 import { DEFAULT_MUSIC_SOURCE } from '../src/config/musicAssets';
 import { useBackgroundMusic } from '../src/hooks/useBackgroundMusic';
+import { getLatestAiNews } from '../src/services/rssService';
 import { generateDailyAdvice, generateDailyScript } from '../src/services/scriptService';
 import { speakText, stopSpeaking } from '../src/services/speechService';
 import { getTodayWeather } from '../src/services/weatherService';
+import type { NewsItem } from '../src/types/news';
 import type { WeatherSummary } from '../src/types/weather';
 import { generateWeatherAdvice } from '../src/utils/weatherRules';
 
 const fallbackWeather: WeatherSummary = mockWeather;
+const fallbackNews: NewsItem[] = mockNewsItems;
 
 function getTodayDate(): string {
   const now = new Date();
@@ -43,10 +46,16 @@ export default function HomeScreen() {
   const [weatherLoading, setWeatherLoading] = useState(true);
   const [weatherError, setWeatherError] = useState<string | null>(null);
 
+  const [newsData, setNewsData] = useState<NewsItem[] | null>(null);
+  const [newsLoading, setNewsLoading] = useState(true);
+  const [newsError, setNewsError] = useState<string | null>(null);
+
   const music = useBackgroundMusic(DEFAULT_MUSIC_SOURCE);
 
   const weather: WeatherSummary = weatherData ?? fallbackWeather;
-  const showFallbackHint = weatherError !== null;
+  const news: NewsItem[] = newsData ?? fallbackNews;
+  const showWeatherFallbackHint = weatherError !== null;
+  const showNewsFallbackHint = newsError !== null || (!newsLoading && newsData !== null && newsData.length === 0);
 
   const todayDate = useMemo(() => getTodayDate(), []);
 
@@ -56,15 +65,15 @@ export default function HomeScreen() {
         date: todayDate,
         cityName: weather.cityName,
         weather,
-        news: mockNewsItems,
+        news,
         settings: mockSettings,
       }),
-    [weather, todayDate],
+    [weather, news, todayDate],
   );
 
   const dailyAdvice = useMemo(
-    () => generateDailyAdvice(weather, mockNewsItems),
-    [weather],
+    () => generateDailyAdvice(weather, news),
+    [weather, news],
   );
 
   const weatherAdvice = useMemo(() => generateWeatherAdvice(weather), [weather]);
@@ -75,31 +84,42 @@ export default function HomeScreen() {
   useEffect(() => {
     let cancelled = false;
 
-    async function fetchWeather() {
+    async function fetchData() {
       setWeatherLoading(true);
       setWeatherError(null);
+      setNewsLoading(true);
+      setNewsError(null);
 
-      try {
-        const city = getDefaultCity();
-        const data = await getTodayWeather(city);
+      const city = getDefaultCity();
 
-        if (!cancelled) {
-          setWeatherData(data);
-        }
-      } catch (e) {
+      const weatherPromise = getTodayWeather(city).then((data) => {
+        if (!cancelled) setWeatherData(data);
+      }).catch((e) => {
         if (!cancelled) {
           const msg = e instanceof Error ? e.message : '天气获取失败';
           setWeatherError(msg);
           console.warn('天气获取失败，已使用默认天气:', msg);
         }
-      } finally {
+      }).finally(() => {
+        if (!cancelled) setWeatherLoading(false);
+      });
+
+      const newsPromise = getLatestAiNews(3).then((items) => {
+        if (!cancelled) setNewsData(items);
+      }).catch((e) => {
         if (!cancelled) {
-          setWeatherLoading(false);
+          const msg = e instanceof Error ? e.message : '新闻获取失败';
+          setNewsError(msg);
+          console.warn('新闻获取失败，已使用默认新闻:', msg);
         }
-      }
+      }).finally(() => {
+        if (!cancelled) setNewsLoading(false);
+      });
+
+      await Promise.allSettled([weatherPromise, newsPromise]);
     }
 
-    fetchWeather();
+    fetchData();
 
     return () => {
       cancelled = true;
@@ -169,7 +189,7 @@ export default function HomeScreen() {
           <Text style={styles.eyebrow}>Daily Voice Brief</Text>
           <Text style={styles.title}>每日声报</Text>
           <Text style={styles.subtitle}>
-            轻量、温暖、可一眼读完的晨间简报。天气数据来自 Open-Meteo。
+            轻量、温暖、可一眼读完的晨间简报。天气来自 Open-Meteo，新闻来自 RSS。
           </Text>
         </View>
 
@@ -194,7 +214,7 @@ export default function HomeScreen() {
               commuteAdvice={weatherAdvice}
             />
 
-            {showFallbackHint ? (
+            {showWeatherFallbackHint ? (
               <View style={styles.hintCard}>
                 <Text style={styles.hintText}>
                   天气获取失败，已使用默认天气信息。
@@ -204,7 +224,23 @@ export default function HomeScreen() {
           </>
         )}
 
-        <NewsCard items={mockNewsItems} />
+        {newsLoading ? (
+          <View style={styles.loadingCard}>
+            <Text style={styles.loadingText}>正在获取 AI 热点</Text>
+          </View>
+        ) : (
+          <>
+            <NewsCard items={news} />
+
+            {showNewsFallbackHint ? (
+              <View style={styles.hintCard}>
+                <Text style={styles.hintText}>
+                  新闻获取失败或为空，已使用默认新闻。
+                </Text>
+              </View>
+            ) : null}
+          </>
+        )}
 
         <AdviceCard advice={dailyAdvice} />
 

@@ -1,11 +1,18 @@
 import type { NewsItem } from '../types/news';
 
 export function selectTopNews(news: NewsItem[], maxCount: number): NewsItem[] {
+  if (!news || news.length === 0) return [];
   return news.slice(0, maxCount);
 }
 
 export function generateNewsFocusAdvice(news: NewsItem[]): string {
-  const text = news.map((n) => `${n.title} ${n.summary}`).join(' ');
+  if (!news || news.length === 0) {
+    return '今天可以快速关注 AI 行业的主要产品和模型进展。';
+  }
+
+  const text = news
+    .map((n) => `${n.title ?? ''} ${n.summary ?? ''}`)
+    .join(' ');
   const lower = text.toLowerCase();
 
   if (lower.includes('openai') || lower.includes('gpt') || lower.includes('chatgpt')) {
