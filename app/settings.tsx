@@ -5,7 +5,6 @@ import { SettingOptionGroup } from '../src/components/SettingOptionGroup';
 import { SettingToggle } from '../src/components/SettingToggle';
 import { CITIES } from '../src/config/cities';
 import { MUSIC_OPTIONS } from '../src/config/musicOptions';
-import { VOICE_MODES } from '../src/config/voiceModes';
 import { requestCurrentWeatherLocation } from '../src/services/locationService';
 import {
   getUserSettings,
@@ -14,7 +13,6 @@ import {
 import type { UserSettings, WeatherLocation } from '../src/types/settings';
 
 const CITY_OPTIONS = CITIES.map((c) => ({ label: c.name, value: c.id }));
-const VOICE_MODE_OPTIONS = VOICE_MODES.map((v) => ({ label: v.name, value: v.id }));
 const MUSIC_OPTION_ITEMS = MUSIC_OPTIONS.map((m) => ({ label: m.name, value: m.id }));
 
 function locationLabel(loc: WeatherLocation): string {
@@ -82,6 +80,7 @@ export default function SettingsScreen() {
     setLocating(true);
     try {
       const location = await requestCurrentWeatherLocation();
+
       const updated = {
         ...settings,
         cityId: location.cityId ?? 'gps',
@@ -91,7 +90,15 @@ export default function SettingsScreen() {
       setSettings(updated);
       await saveUserSettings(updated);
       showSaved();
-      Alert.alert('定位成功', `已保存当前位置：${location.cityName}`);
+
+      if (location.cityName === '当前位置') {
+        Alert.alert(
+          '当前位置已保存',
+          '城市名识别失败，但天气会使用经纬度获取，不影响播报内容。',
+        );
+      } else {
+        Alert.alert('定位成功', `已保存当前位置：${location.cityName}`);
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : '定位失败';
       Alert.alert('定位失败', msg);
@@ -162,12 +169,10 @@ export default function SettingsScreen() {
           </Text>
         </View>
 
-        <SettingOptionGroup
-          title="播报模式"
-          options={VOICE_MODE_OPTIONS}
-          selectedValue={settings.voiceModeId}
-          onSelect={(value) => updateSetting('voiceModeId', value)}
-        />
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>播报风格</Text>
+          <Text style={styles.sectionDesc}>默认自然播报</Text>
+        </View>
 
         <SettingOptionGroup
           title="背景音乐"
