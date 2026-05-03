@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AdviceCard } from '../src/components/AdviceCard';
 import { MusicToggle } from '../src/components/MusicToggle';
@@ -15,7 +15,14 @@ import { useBackgroundMusic } from '../src/hooks/useBackgroundMusic';
 import { getLatestAiNews } from '../src/services/rssService';
 import { generateDailyAdvice, generateDailyScript } from '../src/services/scriptService';
 import { speakText, stopSpeaking } from '../src/services/speechService';
+import {
+  addBriefToHistory,
+  clearTodayBrief,
+  getTodayBrief,
+  saveTodayBrief,
+} from '../src/services/storageService';
 import { getTodayWeather } from '../src/services/weatherService';
+import type { DailyBrief } from '../src/types/brief';
 import type { NewsItem } from '../src/types/news';
 import type { WeatherSummary } from '../src/types/weather';
 import { generateWeatherAdvice } from '../src/utils/weatherRules';
@@ -29,6 +36,27 @@ function getTodayDate(): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+function buildDailyBrief(
+  date: string,
+  weather: WeatherSummary,
+  news: NewsItem[],
+  advice: string,
+  script: string,
+): DailyBrief {
+  return {
+    id: `${date}-${weather.cityName}-${Date.now()}`,
+    date,
+    cityName: weather.cityName,
+    weather,
+    news,
+    advice,
+    script,
+    voiceModeId: mockSettings.voiceModeId,
+    musicId: mockSettings.musicId,
+    createdAt: new Date().toISOString(),
+  };
 }
 
 const TTS_OPTIONS = {
@@ -50,12 +78,16 @@ export default function HomeScreen() {
   const [newsLoading, setNewsLoading] = useState(true);
   const [newsError, setNewsError] = useState<string | null>(null);
 
+  const [fromCache, setFromCache] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+
   const music = useBackgroundMusic(DEFAULT_MUSIC_SOURCE);
 
   const weather: WeatherSummary = weatherData ?? fallbackWeather;
   const news: NewsItem[] = newsData ?? fallbackNews;
   const showWeatherFallbackHint = weatherError !== null;
-  const showNewsFallbackHint = newsError !== null || (!newsLoading && newsData !== null && newsData.length === 0);
+  const showNewsFallbackHint =
+    newsError !== null || (!newsLoading && newsData !== null && newsData.length === 0);
 
   const todayDate = useMemo(() => getTodayDate(), []);
 
@@ -71,60 +103,107 @@ export default function HomeScreen() {
     [weather, news, todayDate],
   );
 
-  const dailyAdvice = useMemo(
-    () => generateDailyAdvice(weather, news),
-    [weather, news],
-  );
-
+  const dailyAdvice = useMemo(() => generateDailyAdvice(weather, news), [weather, news]);
   const weatherAdvice = useMemo(() => generateWeatherAdvice(weather), [weather]);
 
   const generatedScriptRef = useRef(generatedScript);
   generatedScriptRef.current = generatedScript;
 
-  useEffect(() => {
-    let cancelled = false;
+  const fetchAndGenerate = useCallback(
+    async (isRegenerate: boolean) => {
+      if (isRegenerate) {
+        setRegenerating(true);
+        await clearTodayBrief();
+      }
 
-    async function fetchData() {
       setWeatherLoading(true);
       setWeatherError(null);
       setNewsLoading(true);
       setNewsError(null);
+      setFromCache(false);
 
       const city = getDefaultCity();
 
-      const weatherPromise = getTodayWeather(city).then((data) => {
-        if (!cancelled) setWeatherData(data);
-      }).catch((e) => {
-        if (!cancelled) {
+      const weatherPromise = getTodayWeather(city)
+        .then((data) => {
+          setWeatherData(data);
+          return data;
+        })
+        .catch((e) => {
           const msg = e instanceof Error ? e.message : '天气获取失败';
           setWeatherError(msg);
           console.warn('天气获取失败，已使用默认天气:', msg);
-        }
-      }).finally(() => {
-        if (!cancelled) setWeatherLoading(false);
-      });
+          return fallbackWeather;
+        })
+        .finally(() => setWeatherLoading(false));
 
-      const newsPromise = getLatestAiNews(3).then((items) => {
-        if (!cancelled) setNewsData(items);
-      }).catch((e) => {
-        if (!cancelled) {
+      const newsPromise = getLatestAiNews(3)
+        .then((items) => {
+          setNewsData(items);
+          return items;
+        })
+        .catch((e) => {
           const msg = e instanceof Error ? e.message : '新闻获取失败';
           setNewsError(msg);
           console.warn('新闻获取失败，已使用默认新闻:', msg);
-        }
-      }).finally(() => {
-        if (!cancelled) setNewsLoading(false);
+          return fallbackNews;
+        })
+        .finally(() => setNewsLoading(false));
+
+      const [finalWeather, finalNews] = await Promise.all([weatherPromise, newsPromise]);
+
+      const advice = generateDailyAdvice(finalWeather, finalNews);
+      const script = generateDailyScript({
+        date: todayDate,
+        cityName: finalWeather.cityName,
+        weather: finalWeather,
+        news: finalNews,
+        settings: mockSettings,
       });
 
-      await Promise.allSettled([weatherPromise, newsPromise]);
+      const brief = buildDailyBrief(todayDate, finalWeather, finalNews, advice, script);
+      await saveTodayBrief(brief);
+      await addBriefToHistory(brief);
+
+      if (isRegenerate) {
+        setRegenerating(false);
+      }
+    },
+    [todayDate],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const cached = await getTodayBrief();
+
+      if (cached && cached.date === todayDate) {
+        if (!cancelled) {
+          setWeatherData(cached.weather);
+          setWeatherLoading(false);
+          setNewsData(cached.news);
+          setNewsLoading(false);
+          setFromCache(true);
+        }
+        return;
+      }
+
+      if (!cancelled) {
+        await fetchAndGenerate(false);
+      }
     }
 
-    fetchData();
+    load();
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [todayDate, fetchAndGenerate]);
+
+  const handleRegenerate = useCallback(() => {
+    fetchAndGenerate(true);
+  }, [fetchAndGenerate]);
 
   const statusText = useMemo(() => {
     switch (playStatus) {
@@ -182,6 +261,8 @@ export default function HomeScreen() {
     }
   }, [musicEnabled, playStatus, music]);
 
+  const isLoading = weatherLoading || newsLoading;
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
@@ -200,11 +281,30 @@ export default function HomeScreen() {
           onReset={handleReset}
         />
 
-        {weatherLoading ? (
-          <View style={styles.loadingCard}>
-            <Text style={styles.loadingText}>正在获取天气</Text>
+        {fromCache ? (
+          <View style={styles.hintCard}>
+            <Text style={styles.hintText}>已加载今日缓存</Text>
           </View>
-        ) : (
+        ) : null}
+
+        {regenerating ? (
+          <View style={styles.loadingCard}>
+            <Text style={styles.loadingText}>正在重新生成今日声报</Text>
+          </View>
+        ) : null}
+
+        {isLoading && !fromCache ? (
+          <>
+            <View style={styles.loadingCard}>
+              <Text style={styles.loadingText}>正在获取天气</Text>
+            </View>
+            <View style={styles.loadingCard}>
+              <Text style={styles.loadingText}>正在获取 AI 热点</Text>
+            </View>
+          </>
+        ) : null}
+
+        {!isLoading ? (
           <>
             <WeatherCard
               city={weather.cityName}
@@ -216,31 +316,19 @@ export default function HomeScreen() {
 
             {showWeatherFallbackHint ? (
               <View style={styles.hintCard}>
-                <Text style={styles.hintText}>
-                  天气获取失败，已使用默认天气信息。
-                </Text>
+                <Text style={styles.hintText}>天气获取失败，已使用默认天气信息。</Text>
               </View>
             ) : null}
-          </>
-        )}
 
-        {newsLoading ? (
-          <View style={styles.loadingCard}>
-            <Text style={styles.loadingText}>正在获取 AI 热点</Text>
-          </View>
-        ) : (
-          <>
             <NewsCard items={news} />
 
             {showNewsFallbackHint ? (
               <View style={styles.hintCard}>
-                <Text style={styles.hintText}>
-                  新闻获取失败或为空，已使用默认新闻。
-                </Text>
+                <Text style={styles.hintText}>新闻获取失败或为空，已使用默认新闻。</Text>
               </View>
             ) : null}
           </>
-        )}
+        ) : null}
 
         <AdviceCard advice={dailyAdvice} />
 
@@ -251,6 +339,16 @@ export default function HomeScreen() {
           script={generatedScript}
           onToggle={() => setScriptExpanded((current) => !current)}
         />
+
+        <Pressable
+          onPress={handleRegenerate}
+          disabled={regenerating}
+          style={[styles.regenerateButton, regenerating && styles.regenerateButtonDisabled]}
+        >
+          <Text style={styles.regenerateText}>
+            {regenerating ? '重新生成中...' : '重新生成今日声报'}
+          </Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
@@ -309,5 +407,21 @@ const styles = StyleSheet.create({
     color: '#8b7b67',
     fontSize: 13,
     textAlign: 'center',
+  },
+  regenerateButton: {
+    alignItems: 'center',
+    borderColor: '#dcc6aa',
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  regenerateButtonDisabled: {
+    opacity: 0.5,
+  },
+  regenerateText: {
+    color: '#7d5d40',
+    fontSize: 15,
+    fontWeight: '600',
   },
 });

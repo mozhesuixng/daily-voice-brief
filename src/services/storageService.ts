@@ -1,0 +1,82 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { DailyBrief } from '../types/brief';
+
+const TODAY_BRIEF_KEY = 'DAILY_BRIEF_TODAY';
+const HISTORY_KEY = 'DAILY_BRIEF_HISTORY';
+const MAX_HISTORY = 7;
+
+function safeParse<T>(json: string | null, fallback: T): T {
+  if (!json) return fallback;
+  try {
+    return JSON.parse(json) as T;
+  } catch {
+    console.warn('AsyncStorage 数据解析失败，已使用默认值');
+    return fallback;
+  }
+}
+
+export async function saveTodayBrief(brief: DailyBrief): Promise<void> {
+  try {
+    await AsyncStorage.setItem(TODAY_BRIEF_KEY, JSON.stringify(brief));
+  } catch (e) {
+    console.warn('保存今日声报缓存失败:', e);
+  }
+}
+
+export async function getTodayBrief(): Promise<DailyBrief | null> {
+  try {
+    const json = await AsyncStorage.getItem(TODAY_BRIEF_KEY);
+    return safeParse<DailyBrief | null>(json, null);
+  } catch (e) {
+    console.warn('读取今日声报缓存失败:', e);
+    return null;
+  }
+}
+
+export async function clearTodayBrief(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(TODAY_BRIEF_KEY);
+  } catch (e) {
+    console.warn('清除今日声报缓存失败:', e);
+  }
+}
+
+export async function getBriefHistory(): Promise<DailyBrief[]> {
+  try {
+    const json = await AsyncStorage.getItem(HISTORY_KEY);
+    return safeParse<DailyBrief[]>(json, []);
+  } catch (e) {
+    console.warn('读取历史声报失败:', e);
+    return [];
+  }
+}
+
+async function saveBriefHistory(briefs: DailyBrief[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(briefs));
+  } catch (e) {
+    console.warn('保存历史声报失败:', e);
+  }
+}
+
+export async function addBriefToHistory(brief: DailyBrief): Promise<void> {
+  try {
+    const history = await getBriefHistory();
+
+    const filtered = history.filter((b) => b.date !== brief.date);
+    filtered.unshift(brief);
+
+    const trimmed = filtered.slice(0, MAX_HISTORY);
+    await saveBriefHistory(trimmed);
+  } catch (e) {
+    console.warn('添加历史声报失败:', e);
+  }
+}
+
+export async function clearBriefHistory(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(HISTORY_KEY);
+  } catch (e) {
+    console.warn('清除历史声报失败:', e);
+  }
+}

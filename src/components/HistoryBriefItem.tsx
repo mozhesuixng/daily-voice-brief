@@ -10,6 +10,7 @@ type HistoryBriefItemProps = {
   status: 'generated' | 'playable';
   script: string;
   onPlay: () => void;
+  isPlaying?: boolean;
 };
 
 export function HistoryBriefItem({
@@ -21,6 +22,7 @@ export function HistoryBriefItem({
   status,
   script,
   onPlay,
+  isPlaying,
 }: HistoryBriefItemProps) {
   const [expanded, setExpanded] = useState(false);
 
@@ -58,8 +60,13 @@ export function HistoryBriefItem({
         <Pressable onPress={() => setExpanded((v) => !v)} style={styles.actionButton}>
           <Text style={styles.actionText}>{expanded ? '收起文字稿' : '查看文字稿'}</Text>
         </Pressable>
-        <Pressable onPress={onPlay} style={[styles.actionButton, styles.playButton]}>
-          <Text style={[styles.actionText, styles.playText]}>重新播放</Text>
+        <Pressable
+          onPress={onPlay}
+          style={[styles.actionButton, isPlaying ? styles.stopButton : styles.playButton]}
+        >
+          <Text style={[styles.actionText, isPlaying ? styles.stopText : styles.playText]}>
+            {isPlaying ? '停止播放' : '重新播放'}
+          </Text>
         </Pressable>
       </View>
 
@@ -150,6 +157,13 @@ const styles = StyleSheet.create({
     borderColor: '#9a5317',
   },
   playText: {
+    color: '#fffaf4',
+  },
+  stopButton: {
+    backgroundColor: '#c24a3a',
+    borderColor: '#c24a3a',
+  },
+  stopText: {
     color: '#fffaf4',
   },
   scriptBox: {
