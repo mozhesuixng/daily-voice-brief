@@ -1,10 +1,11 @@
 import { XMLParser } from 'fast-xml-parser';
 
 import type { NewsItem } from '../types/news';
+import type { ChannelId } from '../config/channels';
 import { mockNewsItems } from '../config/mockData';
 import { RSS_SOURCES, type RssSource } from '../config/rssSources';
 import { cleanAndDedup } from '../utils/newsCleaner';
-import { getCachedNews, saveCachedNews } from './storageService';
+import { getCachedNews, saveCachedNews, getCachedChannelNews, saveCachedChannelNews } from './storageService';
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -119,5 +120,30 @@ export async function getLatestAiNews(maxCount = 3): Promise<NewsItem[]> {
   // 缓存成功的新闻（3天有效）
   await saveCachedNews(top);
 
+  return top.slice(0, maxCount);
+}
+
+export async function getChannelNews(channel: ChannelId, maxCount = 2): Promise<NewsItem[]> {
+  const sources = RSS_SOURCES.filter((s) => s.channel === channel && s.enabled);
+  if (sources.length === 0) return [];
+
+  const results: NewsItem[] = [];
+  for (const source of sources) {
+    try {
+      const items = await fetchSource(source);
+      results.push(...items);
+    } catch (e) {
+      console.warn(`RSS 源 ${source.name} 获取失败:`, e instanceof Error ? e.message : e);
+    }
+  }
+
+  if (results.length === 0) {
+    const cached = await getCachedChannelNews(channel);
+    return cached.length > 0 ? cached.slice(0, maxCount) : [];
+  }
+
+  const cleaned = cleanAndDedup(results);
+  const top = cleaned.slice(0, Math.max(maxCount, 4));
+  await saveCachedChannelNews(channel, top);
   return top.slice(0, maxCount);
 }

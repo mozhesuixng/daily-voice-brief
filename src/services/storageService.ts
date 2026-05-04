@@ -92,6 +92,10 @@ export function getDefaultUserSettings(): UserSettings {
     useAiPolish: false,
     maxNewsCount: 3,
     voiceId: '',
+    aiProvider: 'none',
+    aiApiKey: '',
+    aiBaseUrl: '',
+    aiModel: '',
     weatherLocation: {
       mode: 'manual',
       cityId: 'maanshan',
@@ -162,6 +166,26 @@ export async function saveCachedNews(items: import('../types/news').NewsItem[]):
 
 export async function clearNewsCache(): Promise<void> {
   try { await AsyncStorage.removeItem(NEWS_CACHE_KEY); } catch { /* */ }
+}
+
+// 频道新闻缓存
+const CHANNEL_NEWS_PREFIX = 'CHANNEL_NEWS_';
+const CHANNEL_NEWS_MAX_AGE = 3 * 24 * 60 * 60 * 1000;
+
+export async function getCachedChannelNews(channel: string): Promise<import('../types/news').NewsItem[]> {
+  try {
+    const json = await AsyncStorage.getItem(CHANNEL_NEWS_PREFIX + channel);
+    if (!json) return [];
+    const data = safeParse<{ items: import('../types/news').NewsItem[]; ts: number }>(json, { items: [], ts: 0 });
+    if (Date.now() - data.ts > CHANNEL_NEWS_MAX_AGE) return [];
+    return data.items;
+  } catch { return []; }
+}
+
+export async function saveCachedChannelNews(channel: string, items: import('../types/news').NewsItem[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(CHANNEL_NEWS_PREFIX + channel, JSON.stringify({ items, ts: Date.now() }));
+  } catch { /* */ }
 }
 
 export async function clearAllData(): Promise<void> {

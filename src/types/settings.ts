@@ -16,5 +16,9 @@ export type UserSettings = {
   maxNewsCount: number;
   voiceId?: string;
   enabledChannels?: string[];
+  aiProvider?: string;
+  aiApiKey?: string;
+  aiBaseUrl?: string;
+  aiModel?: string;
   weatherLocation?: WeatherLocation;
 };

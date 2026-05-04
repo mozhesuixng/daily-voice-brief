@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { router } from 'expo-router';
 import { SettingOptionGroup } from '../src/components/SettingOptionGroup';
 import { SettingToggle } from '../src/components/SettingToggle';
+import { AI_PROVIDERS } from '../src/config/aiProviders';
 import { CHANNELS, type ChannelId } from '../src/config/channels';
 import { CITIES } from '../src/config/cities';
 import { MUSIC_OPTIONS } from '../src/config/musicOptions';
@@ -118,7 +119,52 @@ export default function SettingsScreen() {
         </Pressable>
 
         <View style={styles.card}>
-          <SettingToggle label="AI 文案润色" description="默认关闭。不接 AI 搜索新闻或生成事实。" enabled={settings.useAiPolish} onToggle={(v) => updateSetting('useAiPolish', v)} />
+          <Text style={styles.sectionTitle}>AI 增强</Text>
+          <Text style={styles.sectionDesc}>可选 AI 翻译英文标题、润色播报稿。不接 AI 搜索新闻或生成事实。</Text>
+
+          <SettingOptionGroup
+            title="AI Provider"
+            options={AI_PROVIDERS.map((p) => ({ label: p.name, value: p.id }))}
+            selectedValue={settings.aiProvider ?? 'none'}
+            onSelect={(v) => updateSetting('aiProvider', v)}
+          />
+
+          {(settings.aiProvider && settings.aiProvider !== 'none') ? (
+            <>
+              <TextInput
+                style={styles.input}
+                value={settings.aiApiKey ?? ''}
+                onChangeText={(v) => updateSetting('aiApiKey', v)}
+                placeholder="API Key（本地存储，不上传）"
+                secureTextEntry
+                autoCapitalize="none"
+              />
+              {settings.aiProvider === 'custom' ? (
+                <>
+                  <TextInput
+                    style={styles.input}
+                    value={settings.aiBaseUrl ?? ''}
+                    onChangeText={(v) => updateSetting('aiBaseUrl', v)}
+                    placeholder="API Base URL（如 https://api.openai.com/v1）"
+                    autoCapitalize="none"
+                  />
+                  <TextInput
+                    style={styles.input}
+                    value={settings.aiModel ?? ''}
+                    onChangeText={(v) => updateSetting('aiModel', v)}
+                    placeholder="模型名（如 gpt-4o）"
+                    autoCapitalize="none"
+                  />
+                </>
+              ) : null}
+              <SettingToggle
+                label="AI 文案润色"
+                description="开启后，AI 会在生成播报稿时翻译英文标题并润色文稿。API Key 仅存本机。"
+                enabled={settings.useAiPolish}
+                onToggle={(v) => updateSetting('useAiPolish', v)}
+              />
+            </>
+          ) : null}
         </View>
 
         <View style={styles.card}>
@@ -167,4 +213,8 @@ const styles = StyleSheet.create({
   hint: { ...typography.caption, fontStyle: 'italic' },
   dangerBtn: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingVertical: 10, paddingHorizontal: spacing.md },
   dangerText: { fontSize: 13, color: colors.danger },
+  input: {
+    backgroundColor: colors.background, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border,
+    paddingHorizontal: spacing.md, paddingVertical: 10, fontSize: 14, color: colors.text,
+  },
 });

@@ -23,19 +23,27 @@
         "backgroundColor": "#F6C46A"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-router",
-      ["expo-audio", { "recordAudioAndroid": false }]
+      [
+        "expo-audio",
+        {
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "1f2267cb-fc52-44bd-b682-0da2abf7ff57"
+        "projectId": "b06b231a-6633-46d2-952e-4c99c6d8737a"
       }
     }
   }

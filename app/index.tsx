@@ -15,6 +15,7 @@ import { getVoiceModeById } from '../src/config/voiceModes';
 import { useBackgroundMusic } from '../src/hooks/useBackgroundMusic';
 import { getLatestAiNews } from '../src/services/rssService';
 import { generateDailyAdvice, generateDailyScript, generateDailyScriptSegments } from '../src/services/scriptService';
+import { polishScript, translateNewsTitles } from '../src/services/aiService';
 import { preloadVoice, speakSegments, speakText, stopSpeaking } from '../src/services/speechService';
 import {
   addBriefToHistory,
@@ -124,15 +125,13 @@ export default function HomeScreen() {
     [userSettings.voiceModeId],
   );
 
-  const generatedScript = useMemo(
-    () => generateDailyScript({ date: todayDate, cityName: weather.cityName, weather, news, settings: userSettings }),
-    [weather, news, todayDate, userSettings],
-  );
+  const [generatedScript, setGeneratedScript] = useState('');
+  const [scriptSegments, setScriptSegments] = useState<string[]>([]);
 
-  const scriptSegments = useMemo(
-    () => generateDailyScriptSegments({ date: todayDate, cityName: weather.cityName, weather, news, settings: userSettings }),
-    [weather, news, todayDate, userSettings],
-  );
+  useEffect(() => {
+    generateDailyScript({ date: todayDate, cityName: weather.cityName, weather, news, settings: userSettings }).then(setGeneratedScript);
+    generateDailyScriptSegments({ date: todayDate, cityName: weather.cityName, weather, news, settings: userSettings }).then(setScriptSegments);
+  }, [weather, news, todayDate, userSettings]);
 
   const dailyAdvice = useMemo(() => generateDailyAdvice(weather, news), [weather, news]);
   const weatherAdvice = useMemo(() => generateWeatherAdvice(weather), [weather]);
@@ -157,9 +156,18 @@ export default function HomeScreen() {
       const newsPromise = getLatestAiNews(currentSettings.maxNewsCount).then((items) => { setNewsData(items); return items; })
         .catch((e) => { setNewsError(e instanceof Error ? e.message : '新闻获取失败'); return fallbackNews; })
         .finally(() => setNewsLoading(false));
-      const [finalWeather, finalNews] = await Promise.all([weatherPromise, newsPromise]);
+      let [finalWeather, finalNews] = await Promise.all([weatherPromise, newsPromise]);
+
+      if (currentSettings.useAiPolish && currentSettings.aiProvider && currentSettings.aiProvider !== 'none' && currentSettings.aiApiKey) {
+        try { finalNews = await translateNewsTitles(finalNews, { provider: currentSettings.aiProvider as any, apiKey: currentSettings.aiApiKey, baseUrl: currentSettings.aiBaseUrl, model: currentSettings.aiModel }); } catch { /* */ }
+      }
+
       const advice = generateDailyAdvice(finalWeather, finalNews);
-      const script = generateDailyScript({ date: todayDate, cityName: finalWeather.cityName, weather: finalWeather, news: finalNews, settings: currentSettings });
+      let script = await generateDailyScript({ date: todayDate, cityName: finalWeather.cityName, weather: finalWeather, news: finalNews, settings: currentSettings });
+
+      if (currentSettings.useAiPolish && currentSettings.aiProvider && currentSettings.aiProvider !== 'none' && currentSettings.aiApiKey) {
+        try { script = await polishScript(script, { provider: currentSettings.aiProvider as any, apiKey: currentSettings.aiApiKey, baseUrl: currentSettings.aiBaseUrl, model: currentSettings.aiModel }); } catch { /* */ }
+      }
       const brief = buildDailyBrief(todayDate, finalWeather, finalNews, advice, script, currentSettings);
       await saveTodayBrief(brief);
       await addBriefToHistory(brief);

@@ -24,39 +24,29 @@ export function generateDailyAdvice(weather: WeatherSummary, _news: NewsItem[]):
   return generateWeatherAdvice(weather);
 }
 
-export function generateDailyScript(input: ScriptInput): string {
-  const { date, cityName, weather, news, settings } = input;
+export async function generateDailyScript(input: ScriptInput): Promise<string> {
+  const { date, weather, news, settings } = input;
   const dateDisplay = formatDate(date);
   const channels = getEnabledChannels(settings);
-  const contents = generateChannelsContent(channels, weather, news);
+  const contents = await generateChannelsContent(channels, weather, news);
 
   const opening = `早上好，今天是${dateDisplay}。来，一起看看今天的每日声报。`;
-
   const parts = [opening];
-  for (const ch of contents) {
-    parts.push(ch.body);
-  }
-
-  const closing = '以上就是今天的全部内容了，祝你今天一切顺利，我们明天再见。';
-  parts.push(closing);
+  for (const ch of contents) parts.push(ch.body);
+  parts.push('以上就是今天的全部内容了，祝你今天一切顺利，我们明天再见。');
 
   return parts.join('\n\n');
 }
 
-export function generateDailyScriptSegments(input: ScriptInput): string[] {
+export async function generateDailyScriptSegments(input: ScriptInput): Promise<string[]> {
   const { date, weather, news, settings } = input;
   const dateDisplay = formatDate(date);
   const channels = getEnabledChannels(settings);
-  const contents = generateChannelsContent(channels, weather, news);
+  const contents = await generateChannelsContent(channels, weather, news);
 
   const segments: string[] = [];
-
   segments.push(`早上好，今天是${dateDisplay}。来，一起看看今天的每日声报。`);
-
-  for (const ch of contents) {
-    segments.push(ch.body);
-  }
-
+  for (const ch of contents) segments.push(ch.body);
   segments.push('以上就是今天的全部内容了，祝你今天一切顺利，我们明天再见。');
 
   return segments;

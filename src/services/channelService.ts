@@ -3,6 +3,7 @@ import type { WeatherSummary } from '../types/weather';
 import type { ChannelId } from '../config/channels';
 import { generateWeatherAdvice } from '../utils/weatherRules';
 import { generateNewsFocusAdvice } from '../utils/newsRules';
+import { getChannelNews } from './rssService';
 
 type ChannelContent = {
   channelId: ChannelId;
@@ -32,7 +33,15 @@ export function generateAiTechChannel(news: NewsItem[]): ChannelContent {
   };
 }
 
-export function generateHealthChannel(weather: WeatherSummary): ChannelContent {
+export function generateHealthChannel(weather: WeatherSummary, channelNews?: NewsItem[]): ChannelContent {
+  if (channelNews && channelNews.length > 0) {
+    const lines = channelNews.map((n) => `${n.title}。${n.summary}`);
+    return { channelId: 'health', title: '健康与运动', body: `今天的健康资讯。${lines.join('。')}` };
+  }
+  return generateHealthChannelRules(weather);
+}
+
+function generateHealthChannelRules(weather: WeatherSummary): ChannelContent {
   const lines: string[] = [];
   lines.push('今天的健康提醒。');
 
@@ -48,7 +57,15 @@ export function generateHealthChannel(weather: WeatherSummary): ChannelContent {
   return { channelId: 'health', title: '健康与运动', body: lines.join('') };
 }
 
-export function generateLocalLifeChannel(weather: WeatherSummary): ChannelContent {
+export function generateLocalLifeChannel(weather: WeatherSummary, channelNews?: NewsItem[]): ChannelContent {
+  if (channelNews && channelNews.length > 0) {
+    const lines = channelNews.map((n) => `${n.title}。${n.summary}`);
+    return { channelId: 'local_life', title: '本地生活', body: `今天的本地资讯。${lines.join('。')}` };
+  }
+  return generateLocalLifeChannelRules(weather);
+}
+
+function generateLocalLifeChannelRules(weather: WeatherSummary): ChannelContent {
   const lines: string[] = [];
   lines.push('本地生活小贴士。');
 
@@ -63,7 +80,15 @@ export function generateLocalLifeChannel(weather: WeatherSummary): ChannelConten
   return { channelId: 'local_life', title: '本地生活', body: lines.join('') };
 }
 
-export function generateFinanceChannel(): ChannelContent {
+export function generateFinanceChannel(channelNews?: NewsItem[]): ChannelContent {
+  if (channelNews && channelNews.length > 0) {
+    const lines = channelNews.map((n) => `${n.title}。${n.summary}`);
+    return { channelId: 'finance', title: '财经消费', body: `今天的财经资讯。${lines.join('。')}` };
+  }
+  return generateFinanceChannelRules();
+}
+
+function generateFinanceChannelRules(): ChannelContent {
   const lines: string[] = [];
   lines.push('财经消费小贴士。');
   lines.push('理性消费，不冲动购物。');
@@ -73,12 +98,19 @@ export function generateFinanceChannel(): ChannelContent {
   return { channelId: 'finance', title: '财经消费', body: lines.join('') };
 }
 
-export function generateChannelsContent(
+export async function generateChannelsContent(
   enabledChannels: ChannelId[],
   weather: WeatherSummary,
-  news: NewsItem[],
-): ChannelContent[] {
+  aiNews: NewsItem[],
+): Promise<ChannelContent[]> {
   const contents: ChannelContent[] = [];
+
+  // 并行抓取各频道 RSS
+  const [healthNews, localNews, finNews] = await Promise.all([
+    enabledChannels.includes('health') ? getChannelNews('health', 2).catch(() => [] as NewsItem[]) : Promise.resolve([] as NewsItem[]),
+    enabledChannels.includes('local_life') ? getChannelNews('local_life', 2).catch(() => [] as NewsItem[]) : Promise.resolve([] as NewsItem[]),
+    enabledChannels.includes('finance') ? getChannelNews('finance', 2).catch(() => [] as NewsItem[]) : Promise.resolve([] as NewsItem[]),
+  ]);
 
   for (const id of enabledChannels) {
     switch (id) {
@@ -86,16 +118,16 @@ export function generateChannelsContent(
         contents.push(generateWeatherChannel(weather));
         break;
       case 'ai_tech':
-        contents.push(generateAiTechChannel(news));
+        contents.push(generateAiTechChannel(aiNews));
         break;
       case 'health':
-        contents.push(generateHealthChannel(weather));
+        contents.push(generateHealthChannel(weather, healthNews));
         break;
       case 'local_life':
-        contents.push(generateLocalLifeChannel(weather));
+        contents.push(generateLocalLifeChannel(weather, localNews));
         break;
       case 'finance':
-        contents.push(generateFinanceChannel());
+        contents.push(generateFinanceChannel(finNews));
         break;
     }
   }
