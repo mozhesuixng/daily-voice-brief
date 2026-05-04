@@ -15,7 +15,7 @@ import { getVoiceModeById } from '../src/config/voiceModes';
 import { useBackgroundMusic } from '../src/hooks/useBackgroundMusic';
 import { getLatestAiNews } from '../src/services/rssService';
 import { generateDailyAdvice, generateDailyScript, generateDailyScriptSegments } from '../src/services/scriptService';
-import { polishScript, translateNewsTitles } from '../src/services/aiService';
+import { diagnoseAI, polishScript, translateNews, type AiStatus } from '../src/services/aiService';
 import { preloadVoice, speakSegments, speakText, stopSpeaking } from '../src/services/speechService';
 import {
   addBriefToHistory,
@@ -110,6 +110,7 @@ export default function HomeScreen() {
   const [regenerating, setRegenerating] = useState(false);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [locationMismatch, setLocationMismatch] = useState(false);
+  const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
 
   const music = useBackgroundMusic(DEFAULT_MUSIC_SOURCE);
   const weather: WeatherSummary = weatherData ?? fallbackWeather;
@@ -159,7 +160,7 @@ export default function HomeScreen() {
       let [finalWeather, finalNews] = await Promise.all([weatherPromise, newsPromise]);
 
       if (currentSettings.useAiPolish && currentSettings.aiProvider && currentSettings.aiProvider !== 'none' && currentSettings.aiApiKey) {
-        try { finalNews = await translateNewsTitles(finalNews, { provider: currentSettings.aiProvider as any, apiKey: currentSettings.aiApiKey, baseUrl: currentSettings.aiBaseUrl, model: currentSettings.aiModel }); } catch { /* */ }
+        try { finalNews = await translateNews(finalNews, { provider: currentSettings.aiProvider as any, apiKey: currentSettings.aiApiKey, baseUrl: currentSettings.aiBaseUrl, model: currentSettings.aiModel }); } catch { /* */ }
       }
 
       const advice = generateDailyAdvice(finalWeather, finalNews);
@@ -186,6 +187,7 @@ export default function HomeScreen() {
       if (cancelled) return;
       setSettings(data);
       setMusicEnabled(isMusicEnabled(data.musicId));
+      setAiStatus(diagnoseAI(data));
       const cached = await getTodayBrief();
       if (cached && cached.date === todayDate) {
         setWeatherData(cached.weather); setWeatherLoading(false);
@@ -265,6 +267,14 @@ export default function HomeScreen() {
         </View>
 
         {/* Status Hints */}
+        {aiStatus ? (
+          <View style={[styles.hintCard, aiStatus.configured ? styles.aiOn : styles.aiOff]}>
+            <Text style={[styles.hintText, aiStatus.configured ? styles.aiTextOn : styles.aiTextOff]}>
+              {aiStatus.configured ? `🤖 AI：${aiStatus.reason}` : `AI 未启用：${aiStatus.reason}`}
+            </Text>
+          </View>
+        ) : null}
+
         {fromCache ? (
           <View style={styles.hintCard}>
             <Text style={styles.hintText}>已加载今日缓存，设置变更后请重新生成。</Text>
@@ -396,6 +406,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   hintText: { ...typography.caption, textAlign: 'center', color: colors.warning },
+  aiOn: { backgroundColor: colors.primarySoft },
+  aiOff: { backgroundColor: colors.accentLight },
+  aiTextOn: { color: colors.primary },
+  aiTextOff: { color: colors.warning },
   warnCard: {
     backgroundColor: colors.accentSoft,
     borderRadius: radius.sm,

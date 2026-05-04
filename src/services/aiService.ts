@@ -8,32 +8,81 @@ type AiConfig = {
   model?: string;
 };
 
-export async function translateNewsTitles(
+export type AiStatus = {
+  enabled: boolean;
+  configured: boolean;
+  reason: string;
+  providerName: string;
+};
+
+export function diagnoseAI(settings: {
+  aiProvider?: string;
+  aiApiKey?: string;
+  aiBaseUrl?: string;
+  aiModel?: string;
+  useAiPolish?: boolean;
+}): AiStatus {
+  if (!settings.useAiPolish) {
+    return { enabled: false, configured: false, reason: 'AI 润色未开启，请在设置中打开', providerName: '' };
+  }
+  if (!settings.aiProvider || settings.aiProvider === 'none') {
+    return { enabled: false, configured: false, reason: '未选择 AI Provider', providerName: '' };
+  }
+  if (!settings.aiApiKey) {
+    return { enabled: false, configured: false, reason: '未填写 API Key', providerName: settings.aiProvider };
+  }
+
+  const provider = getProvider(settings.aiProvider);
+  const baseUrl = settings.aiBaseUrl || provider?.baseUrl || '';
+  const model = settings.aiModel || provider?.defaultModel || '';
+
+  if (!baseUrl) {
+    return { enabled: false, configured: false, reason: '未配置 API 地址（Base URL）', providerName: provider?.name ?? settings.aiProvider };
+  }
+  if (!model) {
+    return { enabled: false, configured: false, reason: '未配置模型名', providerName: provider?.name ?? settings.aiProvider };
+  }
+
+  return {
+    enabled: true,
+    configured: true,
+    reason: `${provider?.name ?? ''} / ${model}`,
+    providerName: provider?.name ?? settings.aiProvider,
+  };
+}
+
+export async function translateNews(
   news: NewsItem[],
   config: AiConfig,
 ): Promise<NewsItem[]> {
   if (config.provider === 'none' || !config.apiKey) return news;
 
-  const titlesToTranslate = news
-    .filter((n) => /[a-zA-Z]{10,}/.test(n.title))
-    .map((n) => n.title);
+  // 收集需要翻译的标题和摘要
+  const toTranslate: { index: number; type: 'title' | 'summary'; text: string }[] = [];
+  news.forEach((n, i) => {
+    if (/[a-zA-Z]{10,}/.test(n.title)) toTranslate.push({ index: i, type: 'title', text: n.title });
+    if (/[a-zA-Z]{10,}/.test(n.summary)) toTranslate.push({ index: i, type: 'summary', text: n.summary });
+  });
 
-  if (titlesToTranslate.length === 0) return news;
+  if (toTranslate.length === 0) return news;
 
-  const prompt = `Translate these tech news titles to Chinese. Return only the translations, one per line, in the same order:\n${titlesToTranslate.join('\n')}`;
+  const lines = toTranslate.map((t) => `[${t.type}] ${t.text}`).join('\n');
+  const prompt = `Translate these tech news titles and summaries to Chinese. Keep the [title] or [summary] prefix on each line, return one translation per line:\n${lines}`;
 
   const result = await callAI(prompt, config);
   if (!result || result.includes('[AI错误')) return news;
 
-  const lines = result.split('\n').filter(Boolean);
-  let idx = 0;
-  return news.map((n) => {
-    if (/[a-zA-Z]{10,}/.test(n.title) && idx < lines.length) {
-      const translated = lines[idx++].trim();
-      return { ...n, title: translated.length > 2 ? translated : n.title };
+  const translated = result.split('\n').filter(Boolean);
+  const updated = [...news];
+  for (let i = 0; i < toTranslate.length && i < translated.length; i++) {
+    const t = toTranslate[i];
+    const clean = translated[i].replace(/^\[(title|summary)\]\s*/i, '').trim();
+    if (clean.length > 2) {
+      updated[t.index] = { ...updated[t.index], [t.type]: clean };
     }
-    return n;
-  });
+  }
+
+  return updated;
 }
 
 export async function polishScript(script: string, config: AiConfig): Promise<string> {
@@ -45,7 +94,7 @@ export async function polishScript(script: string, config: AiConfig): Promise<st
   return result && !result.includes('[AI错误') ? result : script;
 }
 
-async function callAI(prompt: string, config: AiConfig): Promise<string> {
+async function callAI(prompt: string, config: AiConfig, tokens = 1024): Promise<string> {
   const provider = getProvider(config.provider);
   if (!provider || provider.id === 'none') return '';
 
@@ -62,10 +111,10 @@ async function callAI(prompt: string, config: AiConfig): Promise<string> {
       body: JSON.stringify({
         model,
         messages: [{ role: 'user', content: prompt }],
-        max_tokens: 1024,
+        max_tokens: tokens,
         temperature: 0.7,
       }),
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(30000),
     });
 
     if (!resp.ok) {
