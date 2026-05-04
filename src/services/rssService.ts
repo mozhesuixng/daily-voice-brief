@@ -82,7 +82,7 @@ export async function getLatestAiNews(maxCount = 3): Promise<NewsItem[]> {
   const results: NewsItem[] = [];
 
   for (const source of RSS_SOURCES) {
-    if (!source.enabled) continue;
+    if (!source.enabled || source.channel !== 'ai_tech') continue;
 
     try {
       const items = await fetchSource(source);

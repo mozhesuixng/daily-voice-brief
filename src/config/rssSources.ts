@@ -17,13 +17,12 @@ export const RSS_SOURCES: RssSource[] = [
 
   // 健康
   { id: '39health', name: '39健康网', url: 'https://www.39.net/rss', channel: 'health', enabled: true },
-  { id: 'dxy', name: '丁香园', url: 'https://www.dxy.cn/bbs/rss', channel: 'health', enabled: true },
 
-  // 本地生活
-  { id: 'thepaper', name: '澎湃新闻', url: 'https://www.thepaper.cn/rss_www.xml', channel: 'local_life', enabled: true },
-  { id: 'ifeng', name: '凤凰网', url: 'https://www.ifeng.com/rss', channel: 'local_life', enabled: true },
+  // 本地生活（36氪本地频道 + 少数派）
+  { id: '36kr', name: '36氪', url: 'https://36kr.com/feed', channel: 'local_life', enabled: true },
+  { id: 'sspai', name: '少数派', url: 'https://sspai.com/feed', channel: 'local_life', enabled: true },
 
   // 财经
-  { id: 'caijing', name: '财经网', url: 'https://www.caijing.com.cn/rss.xml', channel: 'finance', enabled: true },
-  { id: 'cls', name: '财联社', url: 'https://www.cls.cn/rss', channel: 'finance', enabled: true },
+  { id: 'cls', name: '财联社', url: 'https://www.cls.cn/depth/feed', channel: 'finance', enabled: true },
+  { id: 'wallstreetcn', name: '华尔街见闻', url: 'https://wallstreetcn.com/feed', channel: 'finance', enabled: true },
 ];

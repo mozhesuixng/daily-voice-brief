@@ -1,4 +1,4 @@
-export type AiProviderId = 'none' | 'custom';
+export type AiProviderId = 'none' | 'deepseek' | 'custom';
 
 export type AiProvider = {
   id: AiProviderId;
@@ -9,6 +9,7 @@ export type AiProvider = {
 
 export const AI_PROVIDERS: AiProvider[] = [
   { id: 'none', name: '不使用 AI', baseUrl: '', defaultModel: '' },
+  { id: 'deepseek', name: 'DeepSeek（内置）', baseUrl: 'https://api.deepseek.com', defaultModel: 'deepseek-v4-flash' },
   { id: 'custom', name: '自定义', baseUrl: '', defaultModel: '' },
 ];
 

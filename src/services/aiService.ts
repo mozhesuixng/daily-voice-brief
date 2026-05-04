@@ -1,5 +1,4 @@
 import type { NewsItem } from '../types/news';
-import { translateEnTerms } from '../config/enTerms';
 import { getProvider, type AiProviderId } from '../config/aiProviders';
 
 type AiConfig = {
