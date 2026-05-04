@@ -30,13 +30,13 @@ export const CHANNELS: Channel[] = [
     id: 'local_life',
     name: '本地生活',
     description: '城市资讯、日常便利信息',
-    defaultEnabled: false,
+    defaultEnabled: true,
   },
   {
     id: 'finance',
     name: '财经消费',
     description: '消费提示、省钱小技巧',
-    defaultEnabled: false,
+    defaultEnabled: true,
   },
 ];
 

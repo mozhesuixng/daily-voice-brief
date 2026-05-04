@@ -139,20 +139,21 @@ export default function SettingsScreen() {
                 secureTextEntry
                 autoCapitalize="none"
               />
+              <Text style={styles.hint}>支持 OpenAI、DeepSeek 等兼容 API。URL 需包含 /v1。</Text>
               {settings.aiProvider === 'custom' ? (
                 <>
                   <TextInput
                     style={styles.input}
                     value={settings.aiBaseUrl ?? ''}
                     onChangeText={(v) => updateSetting('aiBaseUrl', v)}
-                    placeholder="API Base URL（如 https://api.openai.com/v1）"
+                    placeholder="API Base URL（如 https://api.deepseek.com/v1）"
                     autoCapitalize="none"
                   />
                   <TextInput
                     style={styles.input}
                     value={settings.aiModel ?? ''}
                     onChangeText={(v) => updateSetting('aiModel', v)}
-                    placeholder="模型名（如 gpt-4o）"
+                    placeholder="模型名（如 deepseek-chat）"
                     autoCapitalize="none"
                   />
                 </>
