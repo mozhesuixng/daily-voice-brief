@@ -28,7 +28,10 @@ export async function generateDailyScript(input: ScriptInput): Promise<string> {
   const { date, weather, news, settings } = input;
   const dateDisplay = formatDate(date);
   const channels = getEnabledChannels(settings);
-  const contents = await generateChannelsContent(channels, weather, news);
+  const aiConfig = settings.aiProvider && settings.aiProvider !== 'none' && settings.aiApiKey
+    ? { provider: settings.aiProvider as any, apiKey: settings.aiApiKey, baseUrl: settings.aiBaseUrl, model: settings.aiModel }
+    : undefined;
+  const contents = await generateChannelsContent(channels, weather, news, aiConfig);
 
   const opening = `早上好，今天是${dateDisplay}。来，一起看看今天的每日声报。`;
   const parts = [opening];
@@ -42,7 +45,10 @@ export async function generateDailyScriptSegments(input: ScriptInput): Promise<s
   const { date, weather, news, settings } = input;
   const dateDisplay = formatDate(date);
   const channels = getEnabledChannels(settings);
-  const contents = await generateChannelsContent(channels, weather, news);
+  const aiConfig = settings.aiProvider && settings.aiProvider !== 'none' && settings.aiApiKey
+    ? { provider: settings.aiProvider as any, apiKey: settings.aiApiKey, baseUrl: settings.aiBaseUrl, model: settings.aiModel }
+    : undefined;
+  const contents = await generateChannelsContent(channels, weather, news, aiConfig);
 
   const segments: string[] = [];
   segments.push(`早上好，今天是${dateDisplay}。来，一起看看今天的每日声报。`);

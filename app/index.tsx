@@ -160,14 +160,16 @@ export default function HomeScreen() {
       let [finalWeather, finalNews] = await Promise.all([weatherPromise, newsPromise]);
 
       if (currentSettings.useAiPolish && currentSettings.aiProvider && currentSettings.aiProvider !== 'none' && currentSettings.aiApiKey) {
-        try { finalNews = await translateNews(finalNews, { provider: currentSettings.aiProvider as any, apiKey: currentSettings.aiApiKey, baseUrl: currentSettings.aiBaseUrl, model: currentSettings.aiModel }); } catch { /* */ }
+        try { finalNews = await translateNews(finalNews, { provider: currentSettings.aiProvider as any, apiKey: currentSettings.aiApiKey, baseUrl: currentSettings.aiBaseUrl, model: currentSettings.aiModel }); }
+        catch (e) { console.warn('[AI] 翻译失败:', e instanceof Error ? e.message : e); }
       }
 
       const advice = generateDailyAdvice(finalWeather, finalNews);
       let script = await generateDailyScript({ date: todayDate, cityName: finalWeather.cityName, weather: finalWeather, news: finalNews, settings: currentSettings });
 
       if (currentSettings.useAiPolish && currentSettings.aiProvider && currentSettings.aiProvider !== 'none' && currentSettings.aiApiKey) {
-        try { script = await polishScript(script, { provider: currentSettings.aiProvider as any, apiKey: currentSettings.aiApiKey, baseUrl: currentSettings.aiBaseUrl, model: currentSettings.aiModel }); } catch { /* */ }
+        try { script = await polishScript(script, { provider: currentSettings.aiProvider as any, apiKey: currentSettings.aiApiKey, baseUrl: currentSettings.aiBaseUrl, model: currentSettings.aiModel }); }
+        catch (e) { console.warn('[AI] 润色失败:', e instanceof Error ? e.message : e); }
       }
       const brief = buildDailyBrief(todayDate, finalWeather, finalNews, advice, script, currentSettings);
       await saveTodayBrief(brief);

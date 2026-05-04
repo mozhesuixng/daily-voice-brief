@@ -4,6 +4,8 @@ import type { ChannelId } from '../config/channels';
 import { generateWeatherAdvice } from '../utils/weatherRules';
 import { generateNewsFocusAdvice } from '../utils/newsRules';
 import { getChannelNews } from './rssService';
+import { generateWeatherAdviceAI, summarizeChannel } from './aiService';
+import type { AiProviderId } from '../config/aiProviders';
 
 type ChannelContent = {
   channelId: ChannelId;
@@ -98,38 +100,73 @@ function generateFinanceChannelRules(): ChannelContent {
   return { channelId: 'finance', title: '财经消费', body: lines.join('') };
 }
 
+type AiConfig = {
+  provider: AiProviderId; apiKey: string; baseUrl?: string; model?: string;
+};
+
 export async function generateChannelsContent(
   enabledChannels: ChannelId[],
   weather: WeatherSummary,
   aiNews: NewsItem[],
+  ai?: AiConfig,
 ): Promise<ChannelContent[]> {
   const contents: ChannelContent[] = [];
 
-  // 并行抓取各频道 RSS
   const [healthNews, localNews, finNews] = await Promise.all([
     enabledChannels.includes('health') ? getChannelNews('health', 2).catch(() => [] as NewsItem[]) : Promise.resolve([] as NewsItem[]),
     enabledChannels.includes('local_life') ? getChannelNews('local_life', 2).catch(() => [] as NewsItem[]) : Promise.resolve([] as NewsItem[]),
     enabledChannels.includes('finance') ? getChannelNews('finance', 2).catch(() => [] as NewsItem[]) : Promise.resolve([] as NewsItem[]),
   ]);
 
+  const useAi = ai && ai.provider !== 'none' && ai.apiKey;
+
   for (const id of enabledChannels) {
+    let content: ChannelContent;
     switch (id) {
-      case 'weather':
-        contents.push(generateWeatherChannel(weather));
+      case 'weather': {
+        content = generateWeatherChannel(weather);
+        if (useAi) {
+          const aiAdvice = await generateWeatherAdviceAI(weather, ai).catch(() => '');
+          if (aiAdvice) content.body = aiAdvice;
+        }
         break;
-      case 'ai_tech':
-        contents.push(generateAiTechChannel(aiNews));
+      }
+      case 'ai_tech': {
+        content = generateAiTechChannel(aiNews);
+        if (useAi) {
+          const summary = await summarizeChannel('AI科技', content.body, ai).catch(() => '');
+          if (summary) content.body = summary;
+        }
         break;
-      case 'health':
-        contents.push(generateHealthChannel(weather, healthNews));
+      }
+      case 'health': {
+        content = generateHealthChannel(weather, healthNews);
+        if (useAi) {
+          const summary = await summarizeChannel('健康运动', content.body, ai).catch(() => '');
+          if (summary) content.body = summary;
+        }
         break;
-      case 'local_life':
-        contents.push(generateLocalLifeChannel(weather, localNews));
+      }
+      case 'local_life': {
+        content = generateLocalLifeChannel(weather, localNews);
+        if (useAi) {
+          const summary = await summarizeChannel('本地生活', content.body, ai).catch(() => '');
+          if (summary) content.body = summary;
+        }
         break;
-      case 'finance':
-        contents.push(generateFinanceChannel(finNews));
+      }
+      case 'finance': {
+        content = generateFinanceChannel(finNews);
+        if (useAi) {
+          const summary = await summarizeChannel('财经消费', content.body, ai).catch(() => '');
+          if (summary) content.body = summary;
+        }
         break;
+      }
+      default:
+        continue;
     }
+    contents.push(content);
   }
 
   return contents;
