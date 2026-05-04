@@ -3,6 +3,7 @@ import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { SettingOptionGroup } from '../src/components/SettingOptionGroup';
 import { SettingToggle } from '../src/components/SettingToggle';
+import { CHANNELS, type ChannelId } from '../src/config/channels';
 import { CITIES } from '../src/config/cities';
 import { MUSIC_OPTIONS } from '../src/config/musicOptions';
 import {
@@ -79,8 +80,27 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>播报风格</Text>
-          <Text style={styles.sectionDesc}>自动选择最佳系统语音，已优化语速与音调。</Text>
+          <Text style={styles.sectionTitle}>播报频道</Text>
+          <Text style={styles.sectionDesc}>选择要在每日声报中播报的频道。</Text>
+          {CHANNELS.map((ch) => {
+            const channelIds = (settings.enabledChannels ?? CHANNELS.filter((c) => c.defaultEnabled).map((c) => c.id)) as ChannelId[];
+            const enabled = channelIds.includes(ch.id);
+            const toggle = (v: boolean) => {
+              const next = v
+                ? [...new Set([...channelIds, ch.id])]
+                : channelIds.filter((id) => id !== ch.id);
+              updateSetting('enabledChannels', next as any);
+            };
+            return (
+              <SettingToggle
+                key={ch.id}
+                label={ch.name}
+                description={ch.description}
+                enabled={enabled}
+                onToggle={toggle}
+              />
+            );
+          })}
         </View>
 
         <View style={styles.card}>

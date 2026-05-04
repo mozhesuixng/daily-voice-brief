@@ -15,5 +15,6 @@ export type UserSettings = {
   useAiPolish: boolean;
   maxNewsCount: number;
   voiceId?: string;
+  enabledChannels?: string[];
   weatherLocation?: WeatherLocation;
 };

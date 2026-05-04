@@ -2,7 +2,8 @@ import type { NewsItem } from '../types/news';
 import type { UserSettings } from '../types/settings';
 import type { WeatherSummary } from '../types/weather';
 import { generateWeatherAdvice } from '../utils/weatherRules';
-import { selectTopNews } from '../utils/newsRules';
+import { type ChannelId, DEFAULT_CHANNEL_IDS } from '../config/channels';
+import { generateChannelsContent } from './channelService';
 
 type ScriptInput = {
   date: string;
@@ -12,73 +13,51 @@ type ScriptInput = {
   settings: UserSettings;
 };
 
+function getEnabledChannels(settings: UserSettings): ChannelId[] {
+  if (settings.enabledChannels && settings.enabledChannels.length > 0) {
+    return settings.enabledChannels as ChannelId[];
+  }
+  return DEFAULT_CHANNEL_IDS;
+}
+
 export function generateDailyAdvice(weather: WeatherSummary, _news: NewsItem[]): string {
   return generateWeatherAdvice(weather);
 }
 
 export function generateDailyScript(input: ScriptInput): string {
   const { date, cityName, weather, news, settings } = input;
-  const topNews = selectTopNews(news, settings.maxNewsCount);
   const dateDisplay = formatDate(date);
+  const channels = getEnabledChannels(settings);
+  const contents = generateChannelsContent(channels, weather, news);
 
-  const opening = `早上好，今天是${dateDisplay}。来，一起看看今天的天气和值得关注的动态。`;
+  const opening = `早上好，今天是${dateDisplay}。来，一起看看今天的每日声报。`;
 
-  const weatherBlock = `${cityName}今天${weather.weatherText}，气温在 ${weather.temperatureMin} 到 ${weather.temperatureMax} 度之间。${weather.summary}`;
-
-  const weatherAdvice = generateWeatherAdvice(weather);
-
-  let newsBlock = '';
-  if (topNews.length > 0) {
-    const lines = topNews.map((item) => `${item.title}。${item.summary}`);
-    newsBlock = `然后是几个值得关注的消息。${lines.join('。另外，')}`;
-  } else {
-    newsBlock = '今天 AI 热点暂未更新，晚些时候再回来看看吧。';
+  const parts = [opening];
+  for (const ch of contents) {
+    parts.push(ch.body);
   }
 
   const closing = '以上就是今天的全部内容了，祝你今天一切顺利，我们明天再见。';
+  parts.push(closing);
 
-  return `${opening}\n\n${weatherBlock}\n\n${weatherAdvice}\n\n${newsBlock}\n\n${closing}`;
+  return parts.join('\n\n');
 }
 
 export function generateDailyScriptSegments(input: ScriptInput): string[] {
-  const { date, cityName, weather, news, settings } = input;
-  const topNews = selectTopNews(news, settings.maxNewsCount);
+  const { date, weather, news, settings } = input;
   const dateDisplay = formatDate(date);
+  const channels = getEnabledChannels(settings);
+  const contents = generateChannelsContent(channels, weather, news);
 
   const segments: string[] = [];
 
-  // 开场
-  segments.push(
-    `早上好，今天是${dateDisplay}。来，一起看看今天的天气和值得关注的动态。`,
-  );
+  segments.push(`早上好，今天是${dateDisplay}。来，一起看看今天的每日声报。`);
 
-  // 天气与出行
-  segments.push(
-    `${cityName}今天${weather.weatherText}，气温在 ${weather.temperatureMin} 到 ${weather.temperatureMax} 度。${generateWeatherAdvice(weather)}`,
-  );
-
-  // 新闻热点
-  if (topNews.length > 0) {
-    const newsIntro = topNews.length === 1
-      ? '接下来是一条值得关注的消息。'
-      : `接下来是 ${topNews.length} 条值得关注的消息。`;
-
-    const newsParts = [newsIntro];
-    for (const item of topNews) {
-      newsParts.push(`${item.title}。${item.summary}`);
-    }
-    segments.push(newsParts.join('。'));
-  } else {
-    segments.push('今天 AI 热点暂未更新，晚些时候可以再回来看看。');
+  for (const ch of contents) {
+    segments.push(ch.body);
   }
 
-  // 今日建议
-  segments.push(
-    `今天的建议是，${generateDailyAdvice(weather, news)}`,
-  );
-
-  // 结束语
-  segments.push('以上就是今天的全部内容了，希望你今天一切顺利，我们明天再见。');
+  segments.push('以上就是今天的全部内容了，祝你今天一切顺利，我们明天再见。');
 
   return segments;
 }
@@ -86,10 +65,7 @@ export function generateDailyScriptSegments(input: ScriptInput): string[] {
 function formatDate(dateStr: string): string {
   const parts = dateStr.split('-');
   if (parts.length === 3) {
-    const year = parts[0];
-    const month = parseInt(parts[1], 10);
-    const day = parseInt(parts[2], 10);
-    return `${year}年${month}月${day}日`;
+    return `${parts[0]}年${parseInt(parts[1], 10)}月${parseInt(parts[2], 10)}日`;
   }
   return dateStr;
 }

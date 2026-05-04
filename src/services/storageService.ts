@@ -139,3 +139,23 @@ export async function saveUserSettings(settings: UserSettings): Promise<void> {
     console.warn('保存用户设置失败:', e);
   }
 }
+
+// 新闻缓存（3天有效）
+const NEWS_CACHE_KEY = 'NEWS_CACHE';
+const NEWS_CACHE_MAX_AGE = 3 * 24 * 60 * 60 * 1000;
+
+export async function getCachedNews(): Promise<import('../types/news').NewsItem[]> {
+  try {
+    const json = await AsyncStorage.getItem(NEWS_CACHE_KEY);
+    if (!json) return [];
+    const data = safeParse<{ items: import('../types/news').NewsItem[]; ts: number }>(json, { items: [], ts: 0 });
+    if (Date.now() - data.ts > NEWS_CACHE_MAX_AGE) return [];
+    return data.items;
+  } catch { return []; }
+}
+
+export async function saveCachedNews(items: import('../types/news').NewsItem[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(NEWS_CACHE_KEY, JSON.stringify({ items, ts: Date.now() }));
+  } catch { /* */ }
+}

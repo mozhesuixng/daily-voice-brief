@@ -3,6 +3,8 @@ import { XMLParser } from 'fast-xml-parser';
 import type { NewsItem } from '../types/news';
 import { mockNewsItems } from '../config/mockData';
 import { RSS_SOURCES, type RssSource } from '../config/rssSources';
+import { cleanAndDedup } from '../utils/newsCleaner';
+import { getCachedNews, saveCachedNews } from './storageService';
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -90,11 +92,20 @@ export async function getLatestAiNews(maxCount = 3): Promise<NewsItem[]> {
   }
 
   if (results.length === 0) {
-    console.warn('所有 RSS 源获取失败，使用 fallback 新闻');
+    console.warn('所有 RSS 源获取失败，尝试新闻缓存');
+    const cached = await getCachedNews();
+    if (cached.length > 0) {
+      console.log('使用缓存的新闻，共', cached.length, '条');
+      return cached.slice(0, maxCount);
+    }
+    console.warn('无新闻缓存，使用 fallback');
     return mockNewsItems.slice(0, maxCount);
   }
 
-  results.sort((a, b) => {
+  // 清洗 + 去重
+  const cleaned = cleanAndDedup(results);
+
+  cleaned.sort((a, b) => {
     const da = parseRssDate(a.publishedAt ?? '');
     const db = parseRssDate(b.publishedAt ?? '');
     if (da && db) return db.getTime() - da.getTime();
@@ -103,5 +114,10 @@ export async function getLatestAiNews(maxCount = 3): Promise<NewsItem[]> {
     return 0;
   });
 
-  return results.slice(0, maxCount);
+  const top = cleaned.slice(0, Math.max(maxCount, 6));
+
+  // 缓存成功的新闻（3天有效）
+  await saveCachedNews(top);
+
+  return top.slice(0, maxCount);
 }
