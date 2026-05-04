@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { router } from 'expo-router';
 import { SettingOptionGroup } from '../src/components/SettingOptionGroup';
 import { SettingToggle } from '../src/components/SettingToggle';
 import { CHANNELS, type ChannelId } from '../src/config/channels';
 import { CITIES } from '../src/config/cities';
 import { MUSIC_OPTIONS } from '../src/config/musicOptions';
 import {
+  clearAllData,
+  clearNewsCache,
+  clearTodayBrief,
   getUserSettings,
+  resetSettings,
   saveUserSettings,
 } from '../src/services/storageService';
 import { colors, radius, shadows, spacing, typography } from '../src/theme/theme';
@@ -107,8 +112,41 @@ export default function SettingsScreen() {
           <SettingOptionGroup title="背景音乐" options={MUSIC_OPTION_ITEMS} selectedValue={settings.musicId} onSelect={(v) => updateSetting('musicId', v)} />
         </View>
 
+        <Pressable onPress={() => router.push('/music')} style={styles.card}>
+          <Text style={styles.sectionTitle}>音乐库</Text>
+          <Text style={styles.sectionDesc}>试听、选择背景音乐，导入本地 mp3。</Text>
+        </Pressable>
+
         <View style={styles.card}>
           <SettingToggle label="AI 文案润色" description="默认关闭。不接 AI 搜索新闻或生成事实。" enabled={settings.useAiPolish} onToggle={(v) => updateSetting('useAiPolish', v)} />
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>数据管理</Text>
+          <Pressable onPress={() => {
+            Alert.alert('清除今日缓存', '确定清除今日声报缓存？', [
+              { text: '取消', style: 'cancel' },
+              { text: '确定', onPress: () => clearTodayBrief().then(() => Alert.alert('已清除')) },
+            ]);
+          }} style={styles.dangerBtn}><Text style={styles.dangerText}>清除今日缓存</Text></Pressable>
+          <Pressable onPress={() => {
+            Alert.alert('清除新闻缓存', '确定清除缓存的新闻？', [
+              { text: '取消', style: 'cancel' },
+              { text: '确定', onPress: () => clearNewsCache().then(() => Alert.alert('已清除')) },
+            ]);
+          }} style={styles.dangerBtn}><Text style={styles.dangerText}>清除新闻缓存</Text></Pressable>
+          <Pressable onPress={() => {
+            Alert.alert('重置设置', '所有设置将恢复默认，确定继续？', [
+              { text: '取消', style: 'cancel' },
+              { text: '重置', style: 'destructive', onPress: () => resetSettings().then(() => Alert.alert('已重置，请重启 App')) },
+            ]);
+          }} style={styles.dangerBtn}><Text style={styles.dangerText}>重置所有设置</Text></Pressable>
+          <Pressable onPress={() => {
+            Alert.alert('清除全部数据', '将清除缓存、历史和新闻，但保留设置。确定继续？', [
+              { text: '取消', style: 'cancel' },
+              { text: '清除', style: 'destructive', onPress: () => clearAllData().then(() => Alert.alert('已清除全部数据')) },
+            ]);
+          }} style={styles.dangerBtn}><Text style={styles.dangerText}>清除全部数据</Text></Pressable>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -127,4 +165,6 @@ const styles = StyleSheet.create({
   sectionTitle: { ...typography.caption, color: colors.accent },
   sectionDesc: { ...typography.body, color: colors.textSecondary },
   hint: { ...typography.caption, fontStyle: 'italic' },
+  dangerBtn: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingVertical: 10, paddingHorizontal: spacing.md },
+  dangerText: { fontSize: 13, color: colors.danger },
 });

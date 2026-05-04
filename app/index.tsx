@@ -18,6 +18,7 @@ import { generateDailyAdvice, generateDailyScript, generateDailyScriptSegments }
 import { preloadVoice, speakSegments, speakText, stopSpeaking } from '../src/services/speechService';
 import {
   addBriefToHistory,
+  cleanupExpiredData,
   clearTodayBrief,
   getTodayBrief,
   getUserSettings,
@@ -190,6 +191,7 @@ export default function HomeScreen() {
     }
     load();
     preloadVoice();
+    cleanupExpiredData();
     return () => { cancelled = true; };
   }, [todayDate]);
 

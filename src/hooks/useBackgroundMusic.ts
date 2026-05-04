@@ -1,57 +1,65 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { useAudioPlayer } from 'expo-audio';
+import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 
 const DEFAULT_VOLUME = 0.2;
 
 export function useBackgroundMusic(source: number | null) {
-  const player = useAudioPlayer(source ?? undefined);
+  const playerRef = useRef<AudioPlayer | null>(null);
+  const testPlayerRef = useRef<AudioPlayer | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
+    return () => { mountedRef.current = false; };
   }, []);
 
   useEffect(() => {
     if (!source) return;
-
     try {
+      const player = createAudioPlayer(source);
       player.loop = true;
       player.volume = DEFAULT_VOLUME;
+      playerRef.current = player;
     } catch (e) {
       console.warn('背景音乐初始化失败:', e);
     }
-
     return () => {
-      if (!mountedRef.current) {
-        try {
-          player.pause();
-        } catch {
-          // ignore cleanup errors
-        }
-      }
+      try { playerRef.current?.pause(); } catch { /* */ }
     };
-  }, [player, source]);
+  }, [source]);
 
   const play = useCallback(() => {
-    if (!source) return;
-    try {
-      player.play();
-    } catch (e) {
-      console.warn('背景音乐播放失败:', e);
-    }
-  }, [player, source]);
+    try { playerRef.current?.play(); } catch { /* */ }
+  }, []);
 
   const stop = useCallback(() => {
     try {
-      player.pause();
-      player.seekTo(0).catch(() => {});
-    } catch (e) {
-      console.warn('背景音乐停止失败:', e);
-    }
-  }, [player]);
+      playerRef.current?.pause();
+      playerRef.current?.seekTo(0).catch(() => {});
+    } catch { /* */ }
+    try {
+      testPlayerRef.current?.pause();
+      testPlayerRef.current = null;
+    } catch { /* */ }
+  }, []);
 
-  return { play, stop };
+  const playTest = useCallback((uriOrModule: string | number) => {
+    try { testPlayerRef.current?.pause(); } catch { /* */ }
+    try {
+      const player = createAudioPlayer(typeof uriOrModule === 'number' ? uriOrModule : { uri: uriOrModule });
+      player.volume = 0.5;
+      player.loop = false;
+      player.play();
+      testPlayerRef.current = player;
+    } catch { /* */ }
+  }, []);
+
+  const stopTest = useCallback(() => {
+    try {
+      testPlayerRef.current?.pause();
+      testPlayerRef.current = null;
+    } catch { /* */ }
+  }, []);
+
+  return { play, stop, playTest, stopTest };
 }

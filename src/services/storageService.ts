@@ -159,3 +159,72 @@ export async function saveCachedNews(items: import('../types/news').NewsItem[]):
     await AsyncStorage.setItem(NEWS_CACHE_KEY, JSON.stringify({ items, ts: Date.now() }));
   } catch { /* */ }
 }
+
+export async function clearNewsCache(): Promise<void> {
+  try { await AsyncStorage.removeItem(NEWS_CACHE_KEY); } catch { /* */ }
+}
+
+export async function clearAllData(): Promise<void> {
+  try { await AsyncStorage.multiRemove([TODAY_BRIEF_KEY, HISTORY_KEY, NEWS_CACHE_KEY]); } catch { /* */ }
+}
+
+export async function resetSettings(): Promise<void> {
+  try { await AsyncStorage.removeItem(SETTINGS_KEY); } catch { /* */ }
+}
+
+export async function cleanupExpiredData(): Promise<void> {
+  // 清理过期的今日缓存（非今天日期）
+  try {
+    const cached = await getTodayBrief();
+    if (cached) {
+      const today = new Date().toISOString().slice(0, 10);
+      if (cached.date !== today) {
+        await clearTodayBrief();
+      }
+    }
+  } catch { /* */ }
+
+  // 清理过期的新闻缓存（getCachedNews 自带 3 天过期检查）
+  try { await getCachedNews(); } catch { /* */ }
+}
+
+// 用户音乐列表
+const USER_MUSIC_KEY = 'USER_MUSIC_LIST';
+
+export type UserMusicItem = {
+  id: string;
+  name: string;
+  uri: string;
+  builtin: boolean;
+};
+
+const BUILTIN_MUSIC: UserMusicItem[] = [
+  { id: 'morning_lofi', name: '清晨 Lo-fi', uri: '', builtin: true },
+];
+
+export async function getUserMusicList(): Promise<UserMusicItem[]> {
+  try {
+    const json = await AsyncStorage.getItem(USER_MUSIC_KEY);
+    const items = safeParse<UserMusicItem[]>(json, []);
+    return [...BUILTIN_MUSIC, ...items.filter((m) => !m.builtin)];
+  } catch { return BUILTIN_MUSIC; }
+}
+
+export async function addUserMusic(item: UserMusicItem): Promise<void> {
+  try {
+    const list = await getUserMusicList();
+    if (list.some((m) => m.name === item.name)) return;
+    list.push(item);
+    const userItems = list.filter((m) => !m.builtin);
+    await AsyncStorage.setItem(USER_MUSIC_KEY, JSON.stringify(userItems));
+  } catch { /* */ }
+}
+
+export async function removeUserMusic(id: string): Promise<void> {
+  try {
+    const list = await getUserMusicList();
+    const filtered = list.filter((m) => !(m.id === id && !m.builtin));
+    const userItems = filtered.filter((m) => !m.builtin);
+    await AsyncStorage.setItem(USER_MUSIC_KEY, JSON.stringify(userItems));
+  } catch { /* */ }
+}
