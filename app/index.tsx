@@ -15,7 +15,7 @@ import { getVoiceModeById } from '../src/config/voiceModes';
 import { useBackgroundMusic } from '../src/hooks/useBackgroundMusic';
 import { getLatestAiNews } from '../src/services/rssService';
 import { generateDailyAdvice, generateDailyScript, generateDailyScriptSegments } from '../src/services/scriptService';
-import { speakSegments, speakText, stopSpeaking } from '../src/services/speechService';
+import { preloadVoice, speakSegments, speakText, stopSpeaking } from '../src/services/speechService';
 import {
   addBriefToHistory,
   clearTodayBrief,
@@ -189,6 +189,7 @@ export default function HomeScreen() {
       await fetchAndGenerateRef.current(false, data);
     }
     load();
+    preloadVoice();
     return () => { cancelled = true; };
   }, [todayDate]);
 
@@ -202,9 +203,10 @@ export default function HomeScreen() {
   const handlePrimaryAction = useCallback(() => {
     if (playStatus === 'playing') { stopAll(); return; }
     if (musicEnabled) music.play();
+
     const segments = scriptSegmentsRef.current;
     const fullScript = generatedScriptRef.current;
-    const opts = { rate: voiceMode.rate, pitch: voiceMode.pitch, language: voiceMode.language, pauseMs: 450,
+    const opts = { rate: voiceMode.rate, pitch: voiceMode.pitch, language: voiceMode.language, pauseMs: 460,
       onStart: () => setPlayStatus('playing'),
       onDone: () => { music.stop(); setPlayStatus('idle'); },
       onStopped: () => { music.stop(); setPlayStatus('idle'); },

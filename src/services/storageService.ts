@@ -91,6 +91,7 @@ export function getDefaultUserSettings(): UserSettings {
     musicId: 'morning_lofi',
     useAiPolish: false,
     maxNewsCount: 3,
+    voiceId: '',
     weatherLocation: {
       mode: 'manual',
       cityId: 'maanshan',

@@ -21,7 +21,7 @@ export function generateDailyScript(input: ScriptInput): string {
   const topNews = selectTopNews(news, settings.maxNewsCount);
   const dateDisplay = formatDate(date);
 
-  const opening = `早上好，今天是${dateDisplay}。我帮你快速整理了一下天气和几个值得关注的动态。`;
+  const opening = `早上好，今天是${dateDisplay}。来，一起看看今天的天气和值得关注的动态。`;
 
   const weatherBlock = `${cityName}今天${weather.weatherText}，气温在 ${weather.temperatureMin} 到 ${weather.temperatureMax} 度之间。${weather.summary}`;
 
@@ -30,12 +30,12 @@ export function generateDailyScript(input: ScriptInput): string {
   let newsBlock = '';
   if (topNews.length > 0) {
     const lines = topNews.map((item) => `${item.title}。${item.summary}`);
-    newsBlock = `接下来是几个值得关注的消息。${lines.join('。另外，')}`;
+    newsBlock = `然后是几个值得关注的消息。${lines.join('。另外，')}`;
   } else {
-    newsBlock = '今天 AI 热点暂未更新，可以稍后再来看看。';
+    newsBlock = '今天 AI 热点暂未更新，晚些时候再回来看看吧。';
   }
 
-  const closing = '以上就是今天的全部内容了，希望你今天一切顺利，我们明天再见。';
+  const closing = '以上就是今天的全部内容了，祝你今天一切顺利，我们明天再见。';
 
   return `${opening}\n\n${weatherBlock}\n\n${weatherAdvice}\n\n${newsBlock}\n\n${closing}`;
 }
@@ -49,7 +49,7 @@ export function generateDailyScriptSegments(input: ScriptInput): string[] {
 
   // 开场
   segments.push(
-    `早上好，今天是${dateDisplay}。我帮你快速整理了一下天气和几个值得关注的动态。`,
+    `早上好，今天是${dateDisplay}。来，一起看看今天的天气和值得关注的动态。`,
   );
 
   // 天气与出行

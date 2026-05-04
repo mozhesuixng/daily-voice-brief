@@ -55,10 +55,7 @@ export default function SettingsScreen() {
   if (!settings) {
     return (
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.container}>
-          <Text style={styles.title}>设置</Text>
-          <Text style={styles.loadingText}>正在加载设置</Text>
-        </View>
+        <View style={styles.container}><Text style={styles.title}>设置</Text><Text style={styles.loadingText}>正在加载设置</Text></View>
       </SafeAreaView>
     );
   }
@@ -72,20 +69,18 @@ export default function SettingsScreen() {
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>设置</Text>
-        <Text style={styles.subtitle}>设置自动保存到本机，切换后重新生成今日声报即可生效。</Text>
+        <Text style={styles.subtitle}>设置自动保存到本机，切换后请重新生成。</Text>
 
-        {savedHint ? (
-          <View style={styles.savedHint}><Text style={styles.savedHintText}>设置已保存</Text></View>
-        ) : null}
+        {savedHint ? (<View style={styles.savedHint}><Text style={styles.savedHintText}>已保存</Text></View>) : null}
 
         <View style={styles.card}>
           <SettingOptionGroup title="天气城市" options={CITY_OPTIONS} selectedValue={loc.cityId ?? settings.cityId} onSelect={handleSelectCity} />
-          <Text style={styles.hint}>位置变更后，请回首页重新生成今日声报。</Text>
+          <Text style={styles.hint}>位置变更后，请回首页重新生成。</Text>
         </View>
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>播报风格</Text>
-          <Text style={styles.sectionDesc}>默认自然播报</Text>
+          <Text style={styles.sectionDesc}>自动选择最佳系统语音，已优化语速与音调。</Text>
         </View>
 
         <View style={styles.card}>
@@ -93,12 +88,7 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.card}>
-          <SettingToggle
-            label="AI 文案润色"
-            description="默认关闭。开启后可使用 AI 优化播报稿文采。"
-            enabled={settings.useAiPolish}
-            onToggle={(v) => updateSetting('useAiPolish', v)}
-          />
+          <SettingToggle label="AI 文案润色" description="默认关闭。不接 AI 搜索新闻或生成事实。" enabled={settings.useAiPolish} onToggle={(v) => updateSetting('useAiPolish', v)} />
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -111,20 +101,9 @@ const styles = StyleSheet.create({
   title: { ...typography.hero },
   subtitle: { ...typography.subtitle, marginBottom: 2 },
   loadingText: { ...typography.body, color: colors.textMuted },
-  savedHint: {
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
+  savedHint: { backgroundColor: colors.primarySoft, borderRadius: radius.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   savedHintText: { ...typography.caption, color: colors.primary },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    ...shadows.card,
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, ...shadows.card, padding: spacing.lg, gap: spacing.md },
   sectionTitle: { ...typography.caption, color: colors.accent },
   sectionDesc: { ...typography.body, color: colors.textSecondary },
   hint: { ...typography.caption, fontStyle: 'italic' },
