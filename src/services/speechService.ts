@@ -17,7 +17,7 @@ export type SegmentsOptions = SpeechOptions & {
   pauseMs?: number;
 };
 
-const DEFAULT_RATE = 1.05;
+const DEFAULT_RATE = 1.0;
 const DEFAULT_PITCH = 1.08;
 const DEFAULT_VOLUME = 0.95;
 const DEFAULT_LANGUAGE = 'zh-CN';

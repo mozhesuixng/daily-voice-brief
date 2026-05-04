@@ -9,7 +9,7 @@ export type VoiceMode = {
 const DEFAULT_MODE: VoiceMode = {
   id: 'warm_morning',
   name: '活力播报',
-  rate: 1.05,
+  rate: 1.0,
   pitch: 1.08,
   language: 'zh-CN',
 };

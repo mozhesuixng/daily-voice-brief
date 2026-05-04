@@ -15,7 +15,7 @@ import { getVoiceModeById } from '../src/config/voiceModes';
 import { useBackgroundMusic } from '../src/hooks/useBackgroundMusic';
 import { getLatestAiNews } from '../src/services/rssService';
 import { generateDailyAdvice, generateDailyScript, generateDailyScriptSegments } from '../src/services/scriptService';
-import { diagnoseAI, polishScript, translateNews, type AiStatus } from '../src/services/aiService';
+import { diagnoseAI, translateNews, type AiStatus } from '../src/services/aiService';
 import { preloadVoice, speakSegments, speakText, stopSpeaking } from '../src/services/speechService';
 import {
   addBriefToHistory,
@@ -165,12 +165,7 @@ export default function HomeScreen() {
       }
 
       const advice = generateDailyAdvice(finalWeather, finalNews);
-      let script = await generateDailyScript({ date: todayDate, cityName: finalWeather.cityName, weather: finalWeather, news: finalNews, settings: currentSettings });
-
-      if (currentSettings.useAiPolish && currentSettings.aiProvider && currentSettings.aiProvider !== 'none' && currentSettings.aiApiKey) {
-        try { script = await polishScript(script, { provider: currentSettings.aiProvider as any, apiKey: currentSettings.aiApiKey, baseUrl: currentSettings.aiBaseUrl, model: currentSettings.aiModel }); }
-        catch (e) { console.warn('[AI] 润色失败:', e instanceof Error ? e.message : e); }
-      }
+      const script = await generateDailyScript({ date: todayDate, cityName: finalWeather.cityName, weather: finalWeather, news: finalNews, settings: currentSettings });
       const brief = buildDailyBrief(todayDate, finalWeather, finalNews, advice, script, currentSettings);
       await saveTodayBrief(brief);
       await addBriefToHistory(brief);
